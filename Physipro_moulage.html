@@ -8,6 +8,29 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1940 - NOUVEAU BOUTON « ⏳ COMMANDES EN ATTENTE »
+    ════════════════════════════════════════════════════
+    • Barre du haut (à droite de « Moulages à régler ») : ouvre la même
+      fenêtre que le Rapport des moulages, feuille lettre, mêmes boutons
+      Imprimer / Courriel / Envoyer le PDF, même en-tête et même légende.
+    • Colonnes : # · Bénéficiaire · No de commande · No de soumission · PO ·
+      Centre (c.client) · Rep (c.representante) · Raison de l'attente ·
+      Jours en attente (couleurs vert / jaune / orange→rouge) · Commentaires
+      (posit, doit partir avant, essayage prévu, note).
+    • Jours en attente : depuis la plus récente date de SORTIE d'un
+      département (posée à la mise en attente) ; rien n'est écrit.
+    • Envoyer le PDF : À = Jean-Christophe D'Anjou, Mario Ouellette, Orders ;
+      objet « Commandes en attente — semaine du … » ; « Bonjour, voici les
+      commandes en attente… » + chiffres + signature ; PDF joint.
+    • _statRapport(mode) / _statVueEssayages(mode) : 'essayage' ou 'attente'.
+
+    v1939 - RAPPORT DES MOULAGES : PLUS DE 65 JOURS = ORANGE → ROUGE VIF
+    ════════════════════════════════════════════════════
+    • Case des jours au-delà de 65 j : vrai orange (#FF8C00) à 66 j, qui
+      rougit graduellement jusqu'au rouge vif (#E00000) à 150 j et plus ;
+      chiffre en blanc gras. (Avant : orange pâle #FFCC80.)
+    • Légende : la case « Plus de 65 jours » va de l'orange au rouge.
+
     v1938 - RAPPORT DES MOULAGES : « CORDIALEMENT / DANIEL CHAREST » EN IMAGE
     ════════════════════════════════════════════════════
     • Les deux lignes en écriture script sont maintenant une image
@@ -2344,7 +2367,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1938</title>
+  <title>PhysiPro Moulages v1940</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -6781,7 +6804,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         </div>
       </div>
     </div>
-    <div class="tb-create-btn"><button class="btn-pill" onclick="openCreateModal()"><span>+</span><span>Créer moulage</span></button><button class="btn-pill btn-fauteuil-pill" id="btnFauteuil" onclick="event.stopPropagation(); openFauteuilModal()"><span>🦽</span><span>Ajouter fauteuil roulant</span></button><button class="btn-pill" id="btnEtatMoul" onclick="ouvrirEtatMoulages()" style="display:none" title="Feuillet de la semaine à Marie-Soleil et Marie-Pier"><span>📋</span><span>Moulages à régler</span></button></div>
+    <div class="tb-create-btn"><button class="btn-pill" onclick="openCreateModal()"><span>+</span><span>Créer moulage</span></button><button class="btn-pill btn-fauteuil-pill" id="btnFauteuil" onclick="event.stopPropagation(); openFauteuilModal()"><span>🦽</span><span>Ajouter fauteuil roulant</span></button><button class="btn-pill" id="btnEtatMoul" onclick="ouvrirEtatMoulages()" style="display:none" title="Feuillet de la semaine à Marie-Soleil et Marie-Pier"><span>📋</span><span>Moulages à régler</span></button><button class="btn-pill" id="btnCmdAttente" onclick="ouvrirAttente()" title="Commandes en attente : feuille à imprimer ou à envoyer en PDF"><span>⏳</span><span>Commandes en attente</span></button></div>
     <script>/* v1890 : le bouton « État des moulages » paraît avec la barre (dernier compte connecté sur ce poste ; la connexion confirme ensuite) */
       try { if ((localStorage.getItem('physipro_user_email') || '').toLowerCase() === 'atelieratp@physipro.com' && window.showDirectoryPicker && window.innerWidth > 768) document.getElementById('btnEtatMoul').style.display = ''; } catch(e){}
     </script>
@@ -6819,7 +6842,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
   <div class="statOv" id="statOv" onclick="if(event.target===this) fermerStats()">
     <div class="statBox">
       <div class="statTete">
-        <span class="t">📋 Rapport des moulages</span>
+        <span class="t" id="statTitre">📋 Rapport des moulages</span>
         <button type="button" onclick="fermerStats()" title="Fermer">×</button>
       </div>
       <div class="statCorps" id="statCorps"></div>
@@ -7738,7 +7761,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261095;
+    var APP_VERSION = 20261097;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -10602,9 +10625,15 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // v1919 — le bouton de la barre devient « 📋 Rapport des moulages » :
     //   il ouvre directement le rapport (l'ancienne vue par département est retirée).
     function ouvrirStats(){
-      _statVueEssayages();
+      _statVueEssayages('essayage');
       document.getElementById('statOv').classList.add('on');
     }
+    // v1940 — bouton « ⏳ Commandes en attente » (barre du haut) : même fenêtre, même feuille
+    function ouvrirAttente(){
+      _statVueEssayages('attente');
+      document.getElementById('statOv').classList.add('on');
+    }
+    window.ouvrirAttente = ouvrirAttente;
 
     // v1878 — impression sur une feuille lettre propre.
     // v1879 — dans un onglet (comme le Calendrier des départs) : l'iframe caché
@@ -10920,8 +10949,48 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       });
       return L;
     }
-    function _statRapport(){
-      var L = _rapEssayage();
+    // v1940 — COMMANDES EN ATTENTE : bénéficiaire, commande, soumission, PO, centre, rep,
+    //   raison, jours en attente, commentaires (Info rapide, + essayage prévu s'il y en a).
+    //   Date d'entrée en attente = la plus récente date de SORTIE d'un département
+    //   (posée au moment de la mise en attente) — rien n'est écrit dans Firebase.
+    function _rapAttente(){
+      var L = [], auj = new Date(); auj.setHours(0, 0, 0, 0);
+      if (typeof cardsData === 'object' && cardsData){
+        Object.keys(cardsData).forEach(function(k){
+          var c = cardsData[k];
+          if (!c || typeof c !== 'object' || c.isNote || c.isFauteuil) return;
+          if (c.colonne !== 'colAttente') return;
+          var der = '';
+          if (c.tracking && typeof c.tracking === 'object'){
+            Object.keys(c.tracking).forEach(function(d){
+              var x = c.tracking[d] && c.tracking[d].sortie, m = x && String(x).match(/^\d{4}-\d{2}-\d{2}/);
+              if (m && m[0] > der) der = m[0];
+            });
+          }
+          var jours = null;
+          if (der){ var q = der.split('-'); jours = Math.max(0, Math.round((auj - new Date(+q[0], +q[1] - 1, +q[2])) / 86400000)); }
+          var com = [];
+          if (c.expandPositif && c.expandPositifNum) com.push(['Faire suivre le posit', '# ' + String(c.expandPositifNum).trim()]);
+          if (c.datePinneeImportante) com.push(['Doit partir avant le', formatDateLongFR(c.datePinneeImportante, true)]);
+          if (c.dateEssayagePrevue) com.push(['Essayage prévu le', formatDateLongFR(c.dateEssayagePrevue, true)]);
+          var note = String(c.expandMessage || '').trim();
+          if (note) com.push(['Note', note]);
+          function v(x){ return (x == null ? '' : String(x)).trim(); }
+          L.push({ no: v(c.order), ben: v(c.name), soum: v(c.soumission), po: v(c.po), centre: v(c.client),
+                   rep: v(c.representante), raison: v(c.raisonAttente), prov: normalizeRegion(c.region),
+                   jours: jours, com: com });
+        });
+      }
+      L.sort(function(a, b){
+        if ((a.jours === null) !== (b.jours === null)) return a.jours === null ? 1 : -1;
+        if (a.jours !== b.jours) return b.jours - a.jours;
+        return a.no.localeCompare(b.no, 'fr', { numeric: true });
+      });
+      return L;
+    }
+    function _statRapport(mode){
+      var ATT = mode === 'attente';   // v1940 — même rapport pour les commandes en attente
+      var L = ATT ? _rapAttente() : _rapEssayage();
       var P = 'Segoe UI,Helvetica,Arial,sans-serif', W = 816, M = 36, C = W - 2 * M;
       var NAVY = '#04152C', AZ = '#4A8EF5', GRIS = '#5a6f8a', FIL = '#d5dde8', JAUNE = '#FFEB3B';
       var E = '-webkit-print-color-adjust:exact;print-color-adjust:exact;';
@@ -10939,13 +11008,17 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         if (j === null) return null;
         if (j < 47)  return { bg: VERT,   fg: '#1b5e20' };
         if (j <= 65) return { bg: JAU_J,  fg: '#5c4a00' };
-        return            { bg: ORANGE, fg: '#7a3300' };
+        // v1939 — plus de 65 j : vrai orange (#FF8C00) à 66 j → rouge vif (#E00000) à 150 j et plus
+        var t = Math.max(0, Math.min(1, (j - 66) / (150 - 66)));
+        function mx(a, b){ return Math.round(a + (b - a) * t); }
+        function hx(n){ return ('0' + n.toString(16)).slice(-2).toUpperCase(); }
+        return { bg: '#' + hx(mx(255, 224)) + hx(mx(140, 0)) + hx(mx(0, 0)), fg: '#ffffff' };
       }
       var p65 = avecJ.filter(function(e){ return e.jours > 65; }).length;
       var ordreP = REGIONS.slice();
       Object.keys(parProv).forEach(function(p){ if (ordreP.indexOf(p) < 0) ordreP.push(p); });
-      var titre = 'Rapport des moulages en essayage — ' + jourLong;
-      var T = ['RAPPORT DES MOULAGES — EN ESSAYAGE', 'PhysiPro · Atelier · Fabrication moulage', 'Produit le ' + jourLong + ' à ' + heure, ''];
+      var titre = (ATT ? 'Commandes en attente — ' : 'Rapport des moulages en essayage — ') + jourLong;
+      var T = [ATT ? 'COMMANDES EN ATTENTE' : 'RAPPORT DES MOULAGES — EN ESSAYAGE', 'PhysiPro · Atelier · Fabrication moulage', 'Produit le ' + jourLong + ' à ' + heure, ''];
       function sect(txt, extra){
         return '<tr><td style="padding:22px ' + M + 'px 8px"><div style="font-family:' + P + ';font-size:12px;font-weight:bold;letter-spacing:1.8px;color:' + AZ + ';border-bottom:2px solid ' + AZ + ';padding-bottom:5px">' + txt +
           (extra ? '<span style="letter-spacing:.4px;color:' + NAVY + '">&nbsp;&nbsp;(' + extra + ')</span>' : '') + '</div></td></tr>';
@@ -10960,8 +11033,8 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
                 : '<div style="font-size:28px;font-weight:bold;color:#ffffff">PHYSIPRO</div>') +
           '<div style="font-size:11px;font-weight:bold;letter-spacing:2.5px;color:#9fb6d8;margin-top:3px">ATELIER · FABRICATION MOULAGE</div></td>' +
         '<td valign="middle" align="right" style="text-align:right;font-family:' + P + '">' +
-          '<div style="font-size:22px;font-weight:bold;color:#ffffff">Rapport des moulages</div>' +
-          '<div style="font-size:13px;font-weight:bold;color:#7CB0F8;margin-top:4px">En essayage · ' + _statEch(jourLong) + '</div></td>' +
+          '<div style="font-size:22px;font-weight:bold;color:#ffffff">' + (ATT ? 'Commandes en attente' : 'Rapport des moulages') + '</div>' +
+          '<div style="font-size:13px;font-weight:bold;color:#7CB0F8;margin-top:4px">' + (ATT ? 'En attente · ' : 'En essayage · ') + _statEch(jourLong) + '</div></td>' +
         '</tr></table></td></tr>');
       H.push('<tr><td bgcolor="' + AZ + '" style="background:' + AZ + ';height:4px;line-height:4px;font-size:0;' + E + '">&nbsp;</td></tr>');
 
@@ -10970,10 +11043,10 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       //   avec le total entre parenthèses sur la ligne du titre.
       var nV = avecJ.filter(function(e){ return e.jours < 47; }).length;
       var nJ = avecJ.filter(function(e){ return e.jours >= 47 && e.jours <= 65; }).length;
-      function puce(bgc, fg, txt, n, bord){
+      function puce(bgc, fg, txt, n, bord, fondExtra){
         return '<td valign="middle" style="padding:0 9px;font-family:' + P + ';font-size:12px;color:' + NAVY + ';white-space:nowrap">' +
                '<table cellpadding="0" cellspacing="0" border="0"><tr>' +
-               '<td width="30" align="center" valign="middle" bgcolor="' + bgc + '" style="width:30px;background:' + bgc + ';border:1px solid ' + (bord || FIL) + ';font-family:' + P + ';font-size:12px;font-weight:bold;color:' + fg + ';padding:3px 0;text-align:center;white-space:nowrap;' + E + '">' + (n == null ? '&nbsp;' : n) + '</td>' +
+               '<td width="30" align="center" valign="middle" bgcolor="' + bgc + '" style="width:30px;background:' + bgc + ';' + (fondExtra || '') + 'border:1px solid ' + (bord || FIL) + ';font-family:' + P + ';font-size:12px;font-weight:bold;color:' + fg + ';padding:3px 0;text-align:center;white-space:nowrap;' + E + '">' + (n == null ? '&nbsp;' : n) + '</td>' +
                '<td valign="middle" style="padding-left:7px;font-family:' + P + ';font-size:12px;color:' + NAVY + ';white-space:nowrap">' + txt + '</td>' +
                '</tr></table></td>';
       }
@@ -10984,11 +11057,11 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       H.push(ligne(
         puce(VERT, '#1b5e20', 'Moins de 47 jours', nV) +
         puce(JAU_J, '#5c4a00', '47 à 65 jours', nJ) +
-        puce(ORANGE, '#7a3300', 'Plus de 65 jours', p65) +
-        puce(JAUNE, NAVY, 'Essayage prévu', null)));
+        puce('#FF8C00', '#ffffff', 'Plus de 65 jours', p65, null, 'background-image:linear-gradient(90deg,#FF8C00,#E00000);') +
+        (ATT ? '' : puce(JAUNE, NAVY, 'Essayage prévu', null))));
 
       var toutesReg = ordreP.slice().sort(function(x, y){ return x.localeCompare(y, 'fr'); });
-      T.push('Légende — moins de 47 jours (' + nV + ') · 47 à 65 jours (' + nJ + ') · plus de 65 jours (' + p65 + ') · jaune vif : essayage prévu',
+      T.push('Légende — moins de 47 jours (' + nV + ') · 47 à 65 jours (' + nJ + ') · plus de 65 jours (' + p65 + ')' + (ATT ? '' : ' · jaune vif : essayage prévu'),
              'Répartition par région : ' + toutesReg.map(function(p){ return p + ' ' + (parProv[p] || 0); }).join(' · '), '');
 
       // --- tableau détaillé
@@ -10996,21 +11069,24 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           return '<span style="white-space:nowrap">' + _statEch(p) + '&nbsp;<b style="display:inline-block;min-width:16px;padding:1px 4px;background:' + NAVY + ';color:#ffffff;text-align:center;' + E + '">' + (parProv[p] || 0) + '</b></span>';
         }).join('&nbsp;&nbsp;&nbsp;');
       H.push('<tr><td style="padding:22px ' + M + 'px 8px"><table cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%"><tr>' +
-        '<td valign="bottom" style="border-bottom:2px solid ' + AZ + ';padding-bottom:5px;font-family:' + P + ';font-size:12px;font-weight:bold;letter-spacing:1.8px;color:' + AZ + ';white-space:nowrap">DÉTAIL DES MOULAGES EN ESSAYAGE' +
-          '<span style="letter-spacing:.4px;color:' + NAVY + '">&nbsp;&nbsp;(' + L.length + ' en essayage)</span></td>' +
+        '<td valign="bottom" style="border-bottom:2px solid ' + AZ + ';padding-bottom:5px;font-family:' + P + ';font-size:12px;font-weight:bold;letter-spacing:1.8px;color:' + AZ + ';white-space:nowrap">' + (ATT ? 'DÉTAIL DES COMMANDES EN ATTENTE' : 'DÉTAIL DES MOULAGES EN ESSAYAGE') +
+          '<span style="letter-spacing:.4px;color:' + NAVY + '">&nbsp;&nbsp;(' + L.length + (ATT ? ' en attente' : ' en essayage') + ')</span></td>' +
         '<td align="right" valign="bottom" style="border-bottom:2px solid ' + AZ + ';padding-bottom:5px;text-align:right;font-family:' + P + ';font-size:10.5px;color:' + NAVY + ';white-space:nowrap">' + regH + '</td>' +
         '</tr></table></td></tr>');
       if (!L.length){
-        H.push('<tr><td align="center" style="padding:10px ' + M + 'px;text-align:center;font-family:' + P + ';font-size:14px;color:' + GRIS + '">Aucun moulage en essayage en ce moment.</td></tr>');
+        H.push('<tr><td align="center" style="padding:10px ' + M + 'px;text-align:center;font-family:' + P + ';font-size:14px;color:' + GRIS + '">' + (ATT ? 'Aucune commande en attente en ce moment.' : 'Aucun moulage en essayage en ce moment.') + '</td></tr>');
       } else {
         var td = 'font-family:' + P + ';font-size:12px;line-height:1.35;color:' + NAVY + ';padding:7px 6px;border:1px solid ' + FIL + ';text-align:center;vertical-align:middle;' + E;
         var th = 'font-family:' + P + ';font-size:9.5px;line-height:1.25;font-weight:bold;letter-spacing:.3px;color:#ffffff;background:' + NAVY + ';padding:8px 4px;border:1px solid ' + NAVY + ';text-align:center;vertical-align:middle;text-transform:uppercase;' + E;
-        var cols = [['#', 24], ['Bénéficiaire', 96], ['No de commande', 70], ['Région', 62], ['Départ en essayage', 120], ['Jours en essayage', 56], ['Date d\'essayage prévue', 124], ['Commentaires', 192]];
+        if (ATT) td = td.replace('font-size:12px', 'font-size:11px').replace('padding:7px 6px', 'padding:6px 4px');
+        var cols = ATT
+          ? [['#', 22], ['Bénéficiaire', 90], ['No de commande', 66], ['No de soumission', 72], ['PO', 58], ['Centre', 100], ['Rep', 64], ['Raison de l\'attente', 100], ['Jours en attente', 52], ['Commentaires', 120]]
+          : [['#', 24], ['Bénéficiaire', 96], ['No de commande', 70], ['Région', 62], ['Départ en essayage', 120], ['Jours en essayage', 56], ['Date d\'essayage prévue', 124], ['Commentaires', 192]];
         var t = '<table cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%;table-layout:fixed"><colgroup>' +
           cols.map(function(c){ return '<col width="' + c[1] + '" style="width:' + c[1] + 'px">'; }).join('') + '</colgroup><thead><tr>';
         cols.forEach(function(c){ t += '<th align="center" valign="middle" bgcolor="' + NAVY + '" width="' + c[1] + '" style="' + th + 'width:' + c[1] + 'px">' + c[0] + '</th>'; });
         t += '</tr></thead><tbody>';
-        T.push('DÉTAIL DES MOULAGES EN ESSAYAGE (' + L.length + ' en essayage)', ['#', 'Bénéficiaire', 'No de commande', 'Région', 'Départ en essayage', 'Jours en essayage', 'Date d\'essayage prévue', 'Commentaires'].join('\t'));
+        T.push(ATT ? 'DÉTAIL DES COMMANDES EN ATTENTE (' + L.length + ' en attente)' : 'DÉTAIL DES MOULAGES EN ESSAYAGE (' + L.length + ' en essayage)', cols.map(function(c){ return c[0]; }).join('\t'));
         L.forEach(function(e, i){
           var fond = i % 2 ? '#f4f7fb' : '#ffffff';
           var bg = ' bgcolor="' + fond + '"', bgs = 'background:' + fond + ';';
@@ -11022,6 +11098,18 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           var comH = e.com.length ? e.com.map(function(c){
                 return '<p align="center" style="margin:1px 0;text-align:center"><b>' + _statEch(c[0]) + '</b> ' + _statEch(c[1]).replace(/\n/g, '<br>') + '</p>';
               }).join('') : '<span style="color:' + GRIS + '">—</span>';
+          function cel(v, extra){ return v ? '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + (extra || '') + '">' + _statEch(v) + '</td>'
+                                           : '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + 'color:' + GRIS + '">—</td>'; }
+          if (ATT){
+            t += '<tr style="page-break-inside:avoid;break-inside:avoid">' +
+              '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + 'color:' + GRIS + ';font-size:10.5px">' + (i + 1) + '</td>' +
+              cel(e.ben) + cel(e.no || '(sans numéro)', 'font-weight:bold;font-size:12px') + cel(e.soum) + cel(e.po) + cel(e.centre) + cel(e.rep) + cel(e.raison) +
+              jCell +
+              '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + 'font-size:10.5px">' + comH + '</td></tr>';
+            T.push([i + 1, e.ben || '—', e.no || '(sans numéro)', e.soum || '—', e.po || '—', e.centre || '—', e.rep || '—', e.raison || '—', jTxt,
+                    e.com.length ? e.com.map(function(c){ return c[0] + ' ' + c[1]; }).join(' | ').replace(/\s*\n\s*/g, ' ') : '—'].join('\t'));
+            return;
+          }
           t += '<tr style="page-break-inside:avoid;break-inside:avoid">' +
             '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + 'color:' + GRIS + ';font-size:11px">' + (i + 1) + '</td>' +
             '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + '">' + _statEch(e.ben || '—') + '</td>' +
@@ -11069,12 +11157,14 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           '<table cellpadding="0" cellspacing="0" border="0" width="' + (W + 2) + '" align="center" bgcolor="#ffffff" style="width:' + (W + 2) + 'px;background:#ffffff;border:1px solid #aab6c6;border-collapse:collapse;margin:0 auto">' +
             '<tr><td valign="top" height="1056" bgcolor="#ffffff" style="background:#ffffff;height:1056px;vertical-align:top;padding:0">' + page + '</td></tr>' +
           '</table></td></tr></table>';
-      return { html: page, courriel: courriel, texte: T.join('\n'), titre: titre, nb: L.length,
+      return { mode: ATT ? 'attente' : 'essayage', html: page, courriel: courriel, texte: T.join('\n'), titre: titre, nb: L.length,
                stats: { total: L.length, nV: nV, nJ: nJ, p65: p65 } };
     }
 
-    function _statVueEssayages(){
-      var tb = _statRapport();
+    function _statVueEssayages(mode){
+      var tb = _statRapport(mode);
+      var tt = document.getElementById('statTitre');
+      if (tt) tt.textContent = tb.mode === 'attente' ? '⏳ Commandes en attente' : '📋 Rapport des moulages';
       var corps = document.getElementById('statCorps');
       corps.innerHTML =
         '<div class="statOutils">' +
@@ -11082,7 +11172,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           '<button type="button" class="statImp statMail" id="statEssMail"' + (tb.nb ? '' : ' disabled') +
             ' title="Copie le rapport et ouvre un nouveau courriel Outlook : Ctrl+V dans le message">✉️ Courriel</button>' +
           '<button type="button" class="statImp statMail" id="statEssPdf"' + (tb.nb ? '' : ' disabled') +
-            ' title="Prépare le PDF du rapport et un courriel Outlook avec le PDF joint et le texte">📄 Envoyer le PDF</button>' +
+            ' title="Prépare le PDF et un courriel Outlook avec le PDF joint, le texte et les destinataires">📄 Envoyer le PDF</button>' +
         '</div>' +
         '<div id="statEssAvis" style="display:none;margin:-2px auto 8px;max-width:816px;background:#e8f5ec;border:1px solid #bfe0ca;color:#145c2f;' +
           'border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:600;text-align:center"></div>' +
@@ -11187,6 +11277,8 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       return btoa(s);
     }
     var RAP_DEST = 'MarioOuellette@physipro.com';   // v1935 — destinataire du rapport (À)
+    // v1940 — destinataires des « Commandes en attente »
+    var RAP_DEST_ATTENTE = '"Jean-Christophe D\'Anjou" <jeanchristophedanjou@physipro.com>, "Mario Ouellette" <MarioOuellette@physipro.com>, "Orders" <orders@physipro.com>';
     // v1937 — signature de Daniel reproduite d'après Outlook (« Coordonateur ») :
     //   Cordialement / Daniel Charest en Blacksword 20 pt, titre, courriel, puis le logo
     //   PhysiPro (fond blanc, découpé de sa signature) à gauche des coordonnées.
@@ -11219,15 +11311,17 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         var pages = await _rapCanvasPages(tb.html);
         var pdf = _rapPdfOctets(pages);
         var lundi = _rapLundi(), semaine = formatDateLongFR(lundi, true), st = tb.stats || {};
-        var nomPdf = 'Rapport des moulages en essayage - semaine du ' + lundi + '.pdf';
-        var objet = 'Rapport des moulages en essayage — semaine du ' + semaine;
+        var ATT = tb.mode === 'attente';
+        var nomPdf = (ATT ? 'Commandes en attente' : 'Rapport des moulages en essayage') + ' - semaine du ' + lundi + '.pdf';
+        var objet = (ATT ? 'Commandes en attente' : 'Rapport des moulages en essayage') + ' — semaine du ' + semaine;
         var F = 'font-family:Calibri,Segoe UI,Arial,sans-serif;font-size:11pt;color:#1c2b36;margin:0 0 12px';
         var corps = '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body>' +
           '<p style="' + F + '">Bonjour,</p>' +
-          '<p style="' + F + '">Voici le rapport des moulages en essayage pour la semaine du ' + _statEch(semaine) + '.</p>' +
-          '<p style="' + F + '">En bref : <b>' + (st.total || 0) + ' moulages en essayage</b> — ' + (st.nV || 0) + ' depuis moins de 47 jours, ' +
+          '<p style="' + F + '">' + (ATT ? 'Voici les commandes en attente' : 'Voici le rapport des moulages en essayage') + ' pour la semaine du ' + _statEch(semaine) + '.</p>' +
+          '<p style="' + F + '">En bref : <b>' + (st.total || 0) + (ATT ? ' commandes en attente' : ' moulages en essayage') + '</b> — ' + (st.nV || 0) + ' depuis moins de 47 jours, ' +
             (st.nJ || 0) + ' de 47 à 65 jours et <b>' + (st.p65 || 0) + ' depuis plus de 65 jours</b>. ' +
-            'Le détail par moulage (dates de départ, dates d\'essayage prévues et commentaires) se trouve dans le PDF joint.</p>' +
+            (ATT ? 'Le détail par commande (soumission, PO, centre, représentante, raison de l\'attente et commentaires) se trouve dans le PDF joint.'
+                 : 'Le détail par moulage (dates de départ, dates d\'essayage prévues et commentaires) se trouve dans le PDF joint.') + '</p>' +
           _rapSignature() +
           '</body></html>';
         function b64T(t){ return btoa(unescape(encodeURIComponent(t))); }
@@ -11235,7 +11329,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         var B = '----=_PhysiPro_' + Date.now().toString(36);
         var L = [
           'X-Unsent: 1',
-          'To: Mario Ouellette <' + RAP_DEST + '>',
+          'To: ' + (ATT ? RAP_DEST_ATTENTE : 'Mario Ouellette <' + RAP_DEST + '>'),
           'Subject: =?UTF-8?B?' + b64T(objet) + '?=',
           'MIME-Version: 1.0',
           'Content-Type: multipart/mixed; boundary="' + B + '"',
@@ -11277,7 +11371,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         ]);
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'message/rfc822' }));
-        a.download = 'Courriel - rapport des moulages - semaine du ' + lundi + '.eml';
+        a.download = 'Courriel - ' + (ATT ? 'commandes en attente' : 'rapport des moulages') + ' - semaine du ' + lundi + '.eml';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
         var av = document.getElementById('statEssAvis');
