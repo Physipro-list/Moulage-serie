@@ -8,6 +8,29 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1921 - CARTE DÉPLACÉE QUI RESTAIT PÂLE DANS L'ANCIENNE COLONNE (EX. KATHY PAGE)
+    ════════════════════════════════════════════════════
+    • Cause : la liste du téléphone (#mobileCardsList, cachée sur PC) est
+      placée AVANT le tableau et contient les mêmes data-card-id quand elle a
+      été remplie (ex. après « Effacer » une carte). Le glisser-déposer
+      cherchait la carte avec document.querySelector et tombait sur la copie
+      mobile cachée : c'est elle qui était mise dans la nouvelle colonne,
+      la vraie carte restait pâle (classe .dragging) dans l'ancienne.
+      Les données Firebase étaient bonnes ; seul l'affichage était faux
+      jusqu'au prochain rafraîchissement.
+    • Correctif : _carteTableau(cid) cherche seulement dans #kanbanView.
+      Utilisé par le glisser-déposer (carte et groupe), updateCardInDOM,
+      les groupes associés et la recherche de la barre du haut.
+    • Filet : au nettoyage du glissement, toute .mcard.dragging perd sa classe.
+
+    v1920 - RAPPORT DES MOULAGES : TOUT CENTRÉ DANS LE COURRIEL + DATES PRÉVUES EN JAUNE
+    ════════════════════════════════════════════════════
+    • Chaque cellule (titres et données, Commentaires compris) porte
+      align="center" valign="middle" en plus du CSS : Outlook garde le
+      centrage au collage. En-tête et sommaire aussi (div align="center").
+    • Colonne « Date d'essayage prévue » : les dates inscrites sont sur
+      fond jaune (#FFEB3B, bgcolor pour Outlook) ; « non inscrite » reste gris.
+
     v1919 - LE BOUTON « STATISTIQUES » DEVIENT « 📋 RAPPORT DES MOULAGES »
     ════════════════════════════════════════════════════
     • Barre du haut : « 📊 Statistiques » → « 📋 Rapport des moulages ».
@@ -2166,7 +2189,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1919</title>
+  <title>PhysiPro Moulages v1921</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7560,7 +7583,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261076;
+    var APP_VERSION = 20261078;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -10269,8 +10292,20 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // === RENDER OPTIMISÉ ===
 
     // Mise à jour d'une seule carte dans le DOM (sans re-render complet)
+    // v1921 — LA CARTE DU TABLEAU, PAS SA COPIE CACHÉE DU TÉLÉPHONE.
+    //   La liste mobile (#mobileCardsList) est AVANT le tableau dans la page et,
+    //   une fois remplie (ex. après un effacement), elle porte les mêmes
+    //   data-card-id. document.querySelector prenait alors la carte mobile
+    //   cachée : au dépôt, c'est elle qui partait dans la nouvelle colonne et
+    //   la vraie carte restait pâle (.dragging) dans l'ancienne.
+    function _carteTableau(cid) {
+      if (cid == null) return null;
+      var id = (window.CSS && CSS.escape) ? CSS.escape(String(cid)) : String(cid);
+      return document.querySelector('#kanbanView [data-card-id="' + id + '"]');
+    }
+
     function updateCardInDOM(cardId) {
-      const existingCard = document.querySelector(`[data-card-id="${cardId}"]`);
+      const existingCard = _carteTableau(cardId);
       if (!existingCard || !cardsData[cardId]) return false;
 
       const newCard = createCardElement(cardId, cardsData[cardId]);
@@ -10692,6 +10727,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       return secs;
     }
     // v1918 — RAPPORT DES MOULAGES : SEULEMENT LES MOULAGES EN ESSAYAGE.
+    // v1920 — toutes les cellules centrées (align=center pour Outlook), dates d'essayage prévues en jaune.
     //   Colonnes : Bénéficiaire · No de commande · Région · Jours en essayage ·
     //   Date d'essayage prévue (dateEssayagePrevue) · Commentaires (Info rapide :
     //   faire suivre le posit, doit partir avant, message/note).
@@ -10745,38 +10781,38 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       var bande = '#123a78';
 
       // --- en-tête
-      var H = '<div style="' + F + 'color:#1c2b36;text-align:center;">' +
-        '<div style="font-size:19px;font-weight:bold;color:#04152c;letter-spacing:.3px;">Rapport des moulages en essayage</div>' +
-        '<div style="font-size:11.5px;color:#5a6f86;margin:2px 0 12px;">PhysiPro — atelier de moulage · produit le ' + _statEch(quand) + '</div>';
+      var H = '<div align="center" style="' + F + 'color:#1c2b36;text-align:center;">' +
+        '<div align="center" style="font-size:19px;font-weight:bold;color:#04152c;letter-spacing:.3px;">Rapport des moulages en essayage</div>' +
+        '<div align="center" style="font-size:11.5px;color:#5a6f86;margin:2px 0 12px;">PhysiPro — atelier de moulage · produit le ' + _statEch(quand) + '</div>';
 
       // --- sommaire (cases)
       function caseS(val, lib, fond, coul){
         return '<td align="center" style="' + F + 'padding:7px 12px;background:' + fond + ';border:1px solid #cfd8e3;' + E + 'min-width:92px;">' +
-               '<div style="font-size:21px;font-weight:bold;color:' + coul + ';line-height:1.1;">' + val + '</div>' +
-               '<div style="font-size:9.5px;font-weight:bold;color:#5a6f86;text-transform:uppercase;letter-spacing:.4px;">' + lib + '</div></td>';
+               '<div align="center" style="font-size:21px;font-weight:bold;color:' + coul + ';line-height:1.1;">' + val + '</div>' +
+               '<div align="center" style="font-size:9.5px;font-weight:bold;color:#5a6f86;text-transform:uppercase;letter-spacing:.4px;">' + lib + '</div></td>';
       }
       H += '<table align="center" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 auto 6px;">' +
         '<tr>' + caseS(L.length, 'En essayage', '#eef4ff', '#123a78') +
                  caseS(p30, 'Essayage 30 j et plus', p30 ? '#fdecec' : '#f4f7fb', p30 ? '#b91c1c' : '#04152c') +
                  caseS(moy === null ? '—' : moy + ' j', 'Moyenne essayage', '#f4f7fb', '#04152c') + '</tr></table>';
-      H += '<div style="font-size:11.5px;color:#4b5d6b;margin:0 0 4px;">Par région : ' +
+      H += '<div align="center" style="font-size:11.5px;color:#4b5d6b;margin:0 0 4px;">Par région : ' +
         ordreP.map(function(p){ return '<b style="color:' + (COUL[p] || '#1c2b36') + ';">' + _statEch(p) + '</b> ' + (parProv[p] || 0); }).join(' &nbsp;·&nbsp; ') + '</div>';
       T.push('En essayage : ' + L.length + ' — 30 jours et plus : ' + p30 + ' — moyenne : ' + (moy === null ? '—' : moy + ' jours'),
              'Par région : ' + ordreP.map(function(p){ return p + ' ' + (parProv[p] || 0); }).join(' · '));
 
       // --- section Essayage
-      H += '<div style="margin:18px auto 0;max-width:100%;border-top:2px solid ' + bande + ';' + E + '"></div>' +
-           '<div style="font-size:15px;font-weight:bold;color:' + bande + ';margin:8px 0 6px;">👔 Essayage' +
+      H += '<div align="center" style="margin:18px auto 0;max-width:100%;border-top:2px solid ' + bande + ';' + E + '"></div>' +
+           '<div align="center" style="font-size:15px;font-weight:bold;color:' + bande + ';margin:8px 0 6px;">👔 Essayage' +
            ' <span style="display:inline-block;min-width:24px;padding:1px 9px;border-radius:10px;background:' + bande + ';color:#fff;font-size:12.5px;' + E + '">' + L.length + '</span></div>';
       T.push('', '──────────', 'Essayage : ' + L.length);
       if (!L.length){
-        H += '<div style="font-size:11.5px;color:#8a9aa8;font-style:italic;">Aucun moulage en essayage</div>';
+        H += '<div align="center" style="font-size:11.5px;color:#8a9aa8;font-style:italic;">Aucun moulage en essayage</div>';
       } else {
         var td = F + 'padding:4px 7px;border:1px solid #cfd8e3;font-size:11.5px;text-align:center;';
         var th = td + 'background:' + bande + ';color:#ffffff;font-weight:bold;font-size:11px;' + E;
         H += '<table align="center" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:0 auto;width:100%;">' +
-             '<tr><th style="' + th + '">Bénéficiaire</th><th style="' + th + '">No de commande</th><th style="' + th + '">Région</th>' +
-             '<th style="' + th + '">Jours en essayage</th><th style="' + th + '">Date d\'essayage prévue</th><th style="' + th + '">Commentaires</th></tr>';
+             '<tr><th align="center" valign="middle" style="' + th + '">Bénéficiaire</th><th align="center" valign="middle" style="' + th + '">No de commande</th><th align="center" valign="middle" style="' + th + '">Région</th>' +
+             '<th align="center" valign="middle" style="' + th + '">Jours en essayage</th><th align="center" valign="middle" style="' + th + '">Date d\'essayage prévue</th><th align="center" valign="middle" style="' + th + '">Commentaires</th></tr>';
         T.push(['Bénéficiaire', 'No de commande', 'Région', 'Jours en essayage', 'Date d\'essayage prévue', 'Commentaires'].join('\t'));
         L.forEach(function(e, i){
           var fond = 'background:' + (i % 2 ? '#f4f7fb' : '#ffffff') + ';' + E;
@@ -10784,19 +10820,21 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           var jSty = e.jours === null ? 'color:#b91c1c;font-style:italic;' : 'font-weight:bold;' + (e.jours >= 30 ? 'color:#b91c1c;' : '');
           var comH = e.com.length ? e.com.map(_statEch).join('<br>').replace(/\n/g, '<br>') : '—';
           H += '<tr><td style="' + td + fond + '">' + _statEch(e.ben || '—') + '</td>' +
-               '<td style="' + td + fond + 'font-weight:bold;">' + _statEch(e.no || '(sans numéro)') + '</td>' +
-               '<td style="' + td + fond + 'color:' + (COUL[e.prov] || '#1c2b36') + ';font-weight:bold;">' + _statEch(e.prov) + '</td>' +
-               '<td style="' + td + fond + jSty + '">' + jTxt + '</td>' +
-               '<td style="' + td + fond + (e.prevu ? 'font-weight:bold;color:#123a78;' : 'color:#8a9aa8;font-style:italic;') + 'white-space:nowrap;">' + _statEch(e.prevu || 'non inscrite') + '</td>' +
-               '<td style="' + td + fond + 'text-align:left;">' + comH + '</td></tr>';
+               '<td align="center" valign="middle" style="' + td + fond + 'font-weight:bold;">' + _statEch(e.no || '(sans numéro)') + '</td>' +
+               '<td align="center" valign="middle" style="' + td + fond + 'color:' + (COUL[e.prov] || '#1c2b36') + ';font-weight:bold;">' + _statEch(e.prov) + '</td>' +
+               '<td align="center" valign="middle" style="' + td + fond + jSty + '">' + jTxt + '</td>' +
+               (e.prevu
+                 ? '<td align="center" valign="middle" bgcolor="#FFEB3B" style="' + td + 'background:#FFEB3B;' + E + 'font-weight:bold;color:#1c2b36;white-space:nowrap;">' + _statEch(e.prevu) + '</td>'
+                 : '<td align="center" valign="middle" style="' + td + fond + 'color:#8a9aa8;font-style:italic;white-space:nowrap;">non inscrite</td>') +
+               '<td align="center" valign="middle" style="' + td + fond + 'text-align:center;">' + comH + '</td></tr>';
           T.push([e.ben || '—', e.no || '(sans numéro)', e.prov, jTxt, e.prevu || 'non inscrite',
                   e.com.length ? e.com.join(' | ').replace(/\s*\n\s*/g, ' ') : '—'].join('\t'));
         });
         H += '</table>';
-        H += '<div style="font-size:10.5px;color:#5a6f86;margin-top:4px;">Du plus ancien au plus récent · en rouge : 30 jours et plus</div>';
+        H += '<div align="center" style="font-size:10.5px;color:#5a6f86;margin-top:4px;">Du plus ancien au plus récent · en rouge : 30 jours et plus</div>';
       }
-      H += '<div style="margin:18px auto 0;max-width:100%;border-top:1px solid #cfd8e3;"></div>' +
-           '<div style="font-size:10px;color:#8a9aa8;font-style:italic;margin-top:5px;">Chiffres au moment où le rapport a été produit.</div></div>';
+      H += '<div align="center" style="margin:18px auto 0;max-width:100%;border-top:1px solid #cfd8e3;"></div>' +
+           '<div align="center" style="font-size:10px;color:#8a9aa8;font-style:italic;margin-top:5px;">Chiffres au moment où le rapport a été produit.</div></div>';
       return { html: H, texte: T.join('\n'), titre: titre, nb: L.length };
     }
 
@@ -11851,7 +11889,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       for (const groupId in associationGroups) {
         const validCards = associationGroups[groupId].filter(cardId => {
           // Vérifier si la carte existe dans cardsData ET dans le DOM
-          return cardsData[cardId] && document.querySelector(`[data-card-id="${cardId}"]`) !== null;
+          return cardsData[cardId] && _carteTableau(cardId) !== null;
         });
 
         if (validCards.length < 2) {
@@ -11888,7 +11926,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         const cardsByColumn = {};
 
         cardIds.forEach(cardId => {
-          const card = document.querySelector(`[data-card-id="${cardId}"]`);
+          const card = _carteTableau(cardId);
           if (card) {
             // IMPORTANT: chercher le conteneur .moulages-col-body qui a l'ID de la colonne
             const colBody = card.closest('.moulages-col-body');
@@ -12014,7 +12052,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
       // Cloner les vraies cartes
       cardsInGroup.forEach((cid, index) => {
-        const originalCard = document.querySelector(`[data-card-id="${cid}"]`);
+        const originalCard = _carteTableau(cid);
         if (originalCard) {
           const clone = originalCard.cloneNode(true);
           clone.style.cssText = `
@@ -12080,7 +12118,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
         // Marquer les autres cartes du groupe
         groupCards.forEach(cid => {
-          const c = document.querySelector(`[data-card-id="${cid}"]`);
+          const c = _carteTableau(cid);
           if (c && cid !== cardId) {
             c.classList.add('dragging-with-group');
           }
@@ -12104,7 +12142,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
         // Cloner les vraies cartes
         groupCards.forEach((cid, index) => {
-          const originalCard = document.querySelector(`[data-card-id="${cid}"]`);
+          const originalCard = _carteTableau(cid);
           if (originalCard) {
             const clone = originalCard.cloneNode(true);
             clone.style.cssText = `
@@ -12274,7 +12312,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
       // Utiliser les variables stockées pendant le dragover
       if (currentDropTarget && currentDropPosition) {
-        const targetCardEl = document.querySelector(`[data-card-id="${currentDropTarget}"]`);
+        const targetCardEl = _carteTableau(currentDropTarget);
 
         // Vérifier que la carte cible est bien dans la colonne de destination
         if (targetCardEl) {
@@ -12332,7 +12370,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
       // === DÉPLACER LE GROUPE ENTIER D'UN SEUL COUP ===
       // Vérifier si les cartes sont dans un wrapper
-      const firstCardEl = document.querySelector(`[data-card-id="${cardsToMove[0]}"]`);
+      const firstCardEl = _carteTableau(cardsToMove[0]);
       const existingWrapper = firstCardEl?.closest('.associated-group');
 
       if (existingWrapper && cardsToMove.length > 1) {
@@ -12404,7 +12442,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       } else {
         // Carte seule - déplacement normal
         cardsToMove.forEach((cid) => {
-          const cardEl = document.querySelector(`[data-card-id="${cid}"]`);
+          const cardEl = _carteTableau(cid);
           const cardData = cardsData[cid];
 
           if (!cardEl || !cardData) return;
@@ -12536,9 +12574,12 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     function cleanupDragState() {
       // Enlever la classe dragging de la carte principale
       if (draggedCard) {
-        const el = document.querySelector(`[data-card-id="${draggedCard}"]`);
+        const el = _carteTableau(draggedCard);
         if (el) el.classList.remove('dragging');
       }
+
+      // v1921 — filet : aucune carte ne reste pâle après un glissement
+      document.querySelectorAll('.mcard.dragging').forEach(c => c.classList.remove('dragging'));
 
       // Enlever la classe de toutes les cartes du groupe
       document.querySelectorAll('.mcard.dragging-with-group').forEach(c => {
@@ -12600,7 +12641,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
       // Construire un map rapide cardId → element depuis le DOM
       const domCards = {};
-      document.querySelectorAll('[data-card-id]').forEach(function(el) {
+      document.querySelectorAll('#kanbanView [data-card-id]').forEach(function(el) {
         domCards[el.dataset.cardId] = el;
       });
 
