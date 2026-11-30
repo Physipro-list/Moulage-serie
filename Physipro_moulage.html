@@ -8,6 +8,20 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1917 - STATISTIQUES : « RAPPORT DES MOULAGES » = MOULAGES EN ATTENTE SEULEMENT
+    ════════════════════════════════════════════════════
+    • Le rapport ne montre plus que la section ⏳ En attente (les autres
+      départements sont retirés du rapport). Le reste de la fenêtre
+      Statistiques ne change pas.
+    • Sommaire : En attente · Essayage prévu · Sans date prévue · par région.
+    • Colonnes : Bénéficiaire · No de commande · Région · Raison ·
+      Date d'essayage prévue (dateEssayagePrevue) · Commentaires.
+    • Commentaires = ce qui est coché/écrit dans « 📋 Info rapide » :
+      Faire suivre le posit #, Doit partir avant (datePinneeImportante),
+      message (expandMessage).
+    • Tri : date d'essayage prévue la plus proche en premier, sans date à la fin.
+      Même rapport à l'écran, à l'impression et au courriel.
+
     v1916 - ORDRE DES BOÎTES SOUS LA CARTE
     ════════════════════════════════════════════════════
     • Ordre fixe : 1) En essayage depuis N jours, 2) Faire suivre le posit,
@@ -2140,7 +2154,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1916</title>
+  <title>PhysiPro Moulages v1917</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7527,7 +7541,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261073;
+    var APP_VERSION = 20261074;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -10389,7 +10403,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
                 '<button type="button" class="statImp" data-col="_tout" ' +
                   'title="Imprimer toutes les sections">🖨 Imprimer tout</button>' +
                 '<button type="button" class="statImp statMail" id="statTabEss" ' +
-                  'title="Rapport à imprimer ou envoyer : essayages en premier, puis chaque département">📋 Rapport des moulages</button>' +
+                  'title="Rapport à imprimer ou envoyer : moulages en attente, date d\'essayage prévue et commentaires">📋 Rapport des moulages</button>' +
                 '<button type="button" class="statImp statMail" id="statMailEss" ' +
                   'title="Copier le tableau des commandes en essayage et ouvrir Outlook">✉️ Courriel essayages</button>' +
               '</div>';
@@ -10711,96 +10725,110 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       });
       return secs;
     }
+    // v1917 — RAPPORT DES MOULAGES : SEULEMENT LES MOULAGES EN ATTENTE.
+    //   Colonnes : Bénéficiaire · No de commande · Région · Raison ·
+    //   Date d'essayage prévue (dateEssayagePrevue) · Commentaires (Info rapide :
+    //   faire suivre le posit, doit partir avant, message/note).
+    //   Tri : date d'essayage prévue la plus proche en premier, sans date à la fin.
+    function _rapAttente(){
+      var L = [];
+      if (typeof cardsData === 'object' && cardsData){
+        Object.keys(cardsData).forEach(function(k){
+          var c = cardsData[k];
+          if (!c || typeof c !== 'object' || c.isNote || c.isFauteuil) return;
+          if (c.colonne !== 'colAttente') return;
+          var com = [];
+          if (c.expandPositif && c.expandPositifNum) com.push('📦 Faire suivre le posit # ' + String(c.expandPositifNum).trim());
+          if (c.datePinneeImportante) com.push('📅 Doit partir avant le ' + formatDateLongFR(c.datePinneeImportante, true));
+          var note = String(c.expandMessage || '').trim();
+          if (note) com.push('💬 ' + note);
+          var prevu = String(c.dateEssayagePrevue || '').trim();
+          L.push({
+            no: (c.order == null ? '' : String(c.order).trim()),
+            ben: String(c.name || '').trim(),
+            prov: normalizeRegion(c.region),
+            raison: String(c.raisonAttente || '').trim(),
+            prevuIso: /^\d{4}-\d{2}-\d{2}/.test(prevu) ? prevu.slice(0, 10) : '',
+            prevu: prevu ? formatDateLongFR(prevu, true) : '',
+            com: com
+          });
+        });
+      }
+      L.sort(function(a, b){
+        if (!a.prevuIso !== !b.prevuIso) return a.prevuIso ? -1 : 1;          // sans date prévue à la fin
+        if (a.prevuIso !== b.prevuIso) return a.prevuIso < b.prevuIso ? -1 : 1; // plus proche en premier
+        return a.no.localeCompare(b.no, 'fr', { numeric: true });
+      });
+      return L;
+    }
     function _statRapport(){
-      var S = _rapDonnees(), E = '-webkit-print-color-adjust:exact;print-color-adjust:exact;';
+      var L = _rapAttente(), E = '-webkit-print-color-adjust:exact;print-color-adjust:exact;';
       var F = 'font-family:Segoe UI,Arial,sans-serif;';
       var COUL = { 'Québec': '#1a3a5a', 'Ontario': '#8a5a1c', 'Maritime': '#8D2E6A' };
       var maint = new Date();
       var quand = maint.toLocaleDateString('fr-CA') + ' à ' +
                   maint.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
-      var total = 0, parProv = {};
-      Object.keys(S).forEach(function(id){ total += S[id].length;
-        S[id].forEach(function(e){ parProv[e.prov] = (parProv[e.prov] || 0) + 1; }); });
-      var att = S.colAttente.length, circ = total - att, ess = S.colEssayage;
-      var avecJ = ess.filter(function(e){ return e.jours !== null; });
-      var p30 = avecJ.filter(function(e){ return e.jours >= 30; }).length;
-      var moy = avecJ.length ? Math.round(avecJ.reduce(function(t, e){ return t + e.jours; }, 0) / avecJ.length) : null;
+      var parProv = {};
+      L.forEach(function(e){ parProv[e.prov] = (parProv[e.prov] || 0) + 1; });
+      var avecDate = L.filter(function(e){ return e.prevu; }).length;
       var ordreP = REGIONS.slice();
       Object.keys(parProv).forEach(function(p){ if (ordreP.indexOf(p) < 0) ordreP.push(p); });
-      var titre = 'Rapport des moulages — ' + maint.toLocaleDateString('fr-CA');
+      var titre = 'Rapport des moulages en attente — ' + maint.toLocaleDateString('fr-CA');
       var T = [titre, 'Produit le ' + quand, ''];
+      var bande = '#8a5a00';
 
       // --- en-tête
       var H = '<div style="' + F + 'color:#1c2b36;text-align:center;">' +
-        '<div style="font-size:19px;font-weight:bold;color:#04152c;letter-spacing:.3px;">Rapport des moulages</div>' +
+        '<div style="font-size:19px;font-weight:bold;color:#04152c;letter-spacing:.3px;">Rapport des moulages en attente</div>' +
         '<div style="font-size:11.5px;color:#5a6f86;margin:2px 0 12px;">PhysiPro — atelier de moulage · produit le ' + _statEch(quand) + '</div>';
 
       // --- sommaire (cases)
       function caseS(val, lib, fond, coul){
         return '<td align="center" style="' + F + 'padding:7px 12px;background:' + fond + ';border:1px solid #cfd8e3;' + E + 'min-width:92px;">' +
                '<div style="font-size:21px;font-weight:bold;color:' + coul + ';line-height:1.1;">' + val + '</div>' +
-               '<div style="font-size:9.5px;font-weight:bold;color:' + (fond === '#04152c' ? '#bcd3f7' : '#5a6f86') + ';text-transform:uppercase;letter-spacing:.4px;">' + lib + '</div></td>';
+               '<div style="font-size:9.5px;font-weight:bold;color:#5a6f86;text-transform:uppercase;letter-spacing:.4px;">' + lib + '</div></td>';
       }
       H += '<table align="center" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 auto 6px;">' +
-        '<tr>' + caseS(total, 'Moulages au total', '#04152c', '#ffffff') +
-                 caseS(circ, 'En circulation', '#f4f7fb', '#04152c') +
-                 caseS(att, 'En attente', '#fdf1d8', '#8a5a00') +
-                 caseS(ess.length, 'En essayage', '#eef4ff', '#123a78') +
-                 caseS(p30, 'Essayage 30 j et plus', p30 ? '#fdecec' : '#f4f7fb', p30 ? '#b91c1c' : '#04152c') +
-                 caseS(moy === null ? '—' : moy + ' j', 'Moyenne essayage', '#f4f7fb', '#04152c') + '</tr></table>';
+        '<tr>' + caseS(L.length, 'En attente', '#fdf1d8', '#8a5a00') +
+                 caseS(avecDate, 'Essayage prévu', '#eef4ff', '#123a78') +
+                 caseS(L.length - avecDate, 'Sans date prévue', '#f4f7fb', '#04152c') + '</tr></table>';
       H += '<div style="font-size:11.5px;color:#4b5d6b;margin:0 0 4px;">Par région : ' +
-        ordreP.map(function(p){ return '<b style="color:' + (COUL[p] || '#1c2b36') + ';">' + _statEch(p) + '</b> ' + (parProv[p] || 0); }).join(' &nbsp;·&nbsp; ') +
-        ' &nbsp;—&nbsp; l\'expédition n\'est pas comptée</div>';
-      T.push('Moulages au total : ' + total + ' (en circulation : ' + circ + ', en attente : ' + att + ')',
-             'En essayage : ' + ess.length + ' — 30 jours et plus : ' + p30 + ' — moyenne : ' + (moy === null ? '—' : moy + ' jours'),
+        ordreP.map(function(p){ return '<b style="color:' + (COUL[p] || '#1c2b36') + ';">' + _statEch(p) + '</b> ' + (parProv[p] || 0); }).join(' &nbsp;·&nbsp; ') + '</div>';
+      T.push('Moulages en attente : ' + L.length + ' (date d\'essayage prévue : ' + avecDate + ', sans date : ' + (L.length - avecDate) + ')',
              'Par région : ' + ordreP.map(function(p){ return p + ' ' + (parProv[p] || 0); }).join(' · '));
 
-      // --- sections
-      var liste = RAP_ORDRE.slice();
-      if (S[STAT_AUTRE].length) liste.push([STAT_AUTRE, '⚠️ Colonne inconnue', '']);
-      liste.forEach(function(d, iSec){
-        var L = S[d[0]], robot = d[0] === 'colRobot', attente = d[0] === 'colAttente', autre = d[0] === STAT_AUTRE;
-        var essai = d[0] === 'colEssayage';
-        var bande = essai ? '#123a78' : attente ? '#8a5a00' : autre ? '#b91c1c' : '#04152c';
-        H += '<div style="margin:18px auto 0;max-width:640px;border-top:2px solid ' + bande + ';' + E + '"></div>' +
-             '<div style="font-size:15px;font-weight:bold;color:' + bande + ';margin:8px 0 6px;">' + _statEch(d[1]) +
-             ' <span style="display:inline-block;min-width:24px;padding:1px 9px;border-radius:10px;background:' + bande + ';color:#fff;font-size:12.5px;' + E + '">' + L.length + '</span></div>';
-        T.push('', '──────────', d[1].replace(/^\S+\s/, '') + ' : ' + L.length);
-        if (!L.length){
-          H += '<div style="font-size:11.5px;color:#8a9aa8;font-style:italic;">Aucun moulage</div>';
-          return;
-        }
+      // --- section En attente
+      H += '<div style="margin:18px auto 0;max-width:820px;border-top:2px solid ' + bande + ';' + E + '"></div>' +
+           '<div style="font-size:15px;font-weight:bold;color:' + bande + ';margin:8px 0 6px;">⏳ En attente' +
+           ' <span style="display:inline-block;min-width:24px;padding:1px 9px;border-radius:10px;background:' + bande + ';color:#fff;font-size:12.5px;' + E + '">' + L.length + '</span></div>';
+      T.push('', '──────────', 'En attente : ' + L.length);
+      if (!L.length){
+        H += '<div style="font-size:11.5px;color:#8a9aa8;font-style:italic;">Aucun moulage en attente</div>';
+      } else {
         var td = F + 'padding:4px 10px;border:1px solid #cfd8e3;font-size:12px;text-align:center;';
         var th = td + 'background:' + bande + ';color:#ffffff;font-weight:bold;font-size:11.5px;' + E;
-        var cDern = attente ? 'Raison' : autre ? 'Colonne' : 'Jours au département';
-        if (essai) cDern = 'Jours en essayage';
         H += '<table align="center" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 auto;">' +
              '<tr><th style="' + th + '">Bénéficiaire</th><th style="' + th + '">No de commande</th><th style="' + th + '">Région</th>' +
-             (robot ? '<th style="' + th + '">Étape</th>' : '') + '<th style="' + th + '">' + cDern + '</th></tr>';
-        T.push(['Bénéficiaire', 'No de commande', 'Région'].concat(robot ? ['Étape'] : [], [cDern]).join('\t'));
+             '<th style="' + th + '">Raison</th><th style="' + th + '">Date d\'essayage prévue</th><th style="' + th + '">Commentaires</th></tr>';
+        T.push(['Bénéficiaire', 'No de commande', 'Région', 'Raison', 'Date d\'essayage prévue', 'Commentaires'].join('\t'));
         L.forEach(function(e, i){
           var fond = 'background:' + (i % 2 ? '#f4f7fb' : '#ffffff') + ';' + E;
-          var der, derSty = '';
-          if (attente){ der = e.raison || '—'; }
-          else if (autre){ der = e.col || 'aucune colonne'; }
-          else {
-            der = e.jours === null ? 'non inscrite' : String(e.jours);
-            derSty = e.jours === null ? 'color:#b91c1c;font-style:italic;' :
-                     'font-weight:bold;' + (essai && e.jours >= 30 ? 'color:#b91c1c;' : '');
-          }
+          var comH = e.com.length ? e.com.map(_statEch).join('<br>').replace(/\n/g, '<br>') : '—';
           H += '<tr><td style="' + td + fond + '">' + _statEch(e.ben || '—') + '</td>' +
                '<td style="' + td + fond + 'font-weight:bold;">' + _statEch(e.no || '(sans numéro)') + '</td>' +
                '<td style="' + td + fond + 'color:' + (COUL[e.prov] || '#1c2b36') + ';font-weight:bold;">' + _statEch(e.prov) + '</td>' +
-               (robot ? '<td style="' + td + fond + '">' + _statEch(e.etat || '—') + '</td>' : '') +
-               '<td style="' + td + fond + derSty + '">' + _statEch(der) + '</td></tr>';
-          T.push([e.ben || '—', e.no || '(sans numéro)', e.prov].concat(robot ? [e.etat || '—'] : [], [der]).join('\t'));
+               '<td style="' + td + fond + '">' + _statEch(e.raison || '—') + '</td>' +
+               '<td style="' + td + fond + (e.prevu ? 'font-weight:bold;color:#123a78;' : 'color:#8a9aa8;font-style:italic;') + 'white-space:nowrap;">' + _statEch(e.prevu || 'non inscrite') + '</td>' +
+               '<td style="' + td + fond + 'text-align:left;max-width:300px;">' + comH + '</td></tr>';
+          T.push([e.ben || '—', e.no || '(sans numéro)', e.prov, e.raison || '—', e.prevu || 'non inscrite',
+                  e.com.length ? e.com.join(' | ').replace(/\s*\n\s*/g, ' ') : '—'].join('\t'));
         });
         H += '</table>';
-        if (essai) H += '<div style="font-size:10.5px;color:#5a6f86;margin-top:4px;">Du plus ancien au plus récent · en rouge : 30 jours et plus</div>';
-      });
-      H += '<div style="margin:18px auto 0;max-width:640px;border-top:1px solid #cfd8e3;"></div>' +
+        H += '<div style="font-size:10.5px;color:#5a6f86;margin-top:4px;">Date d\'essayage prévue la plus proche en premier · sans date à la fin</div>';
+      }
+      H += '<div style="margin:18px auto 0;max-width:820px;border-top:1px solid #cfd8e3;"></div>' +
            '<div style="font-size:10px;color:#8a9aa8;font-style:italic;margin-top:5px;">Chiffres au moment où le rapport a été produit.</div></div>';
-      return { html: H, texte: T.join('\n'), titre: titre, nb: total };
+      return { html: H, texte: T.join('\n'), titre: titre, nb: L.length };
     }
 
     function _statVueEssayages(){
