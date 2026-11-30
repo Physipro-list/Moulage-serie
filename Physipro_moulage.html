@@ -8,6 +8,13 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1946 - COMMANDES CLIENTS : CENTRE À ÉCRIRE AVEC SUGGESTIONS
+    ════════════════════════════════════════════════════
+    • Centre : case où l'on écrit ; les centres de la liste « Centres /
+      Clients » qui contiennent ce qui est tapé sont proposés (datalist,
+      ordre alphabétique). « ＋ » ajoute le centre à la liste partagée
+      (le nom déjà écrit est proposé).
+
     v1945 - COMMANDES CLIENTS : LOCALISATION
     ════════════════════════════════════════════════════
     • Nouveau champ « Localisation » (menu déroulant : Magasin, Atelier,
@@ -2417,7 +2424,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1945</title>
+  <title>PhysiPro Moulages v1946</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -2905,6 +2912,7 @@
     .cmdGrille{display:grid; grid-template-columns:repeat(4,1fr); gap:8px 10px;}
     .cmdC{display:flex; flex-direction:column; gap:2px; min-width:0; font-size:10.5px; font-weight:700; color:#5a6f8a; text-transform:uppercase; letter-spacing:.3px;}
     .cmdSel{display:flex; gap:5px;}
+    .cmdSel input{flex:1;}
     .cmdC select{flex:1; width:100%; min-width:0; height:28px; border:1px solid #c6d2e1; border-radius:6px; padding:0 6px; font-size:13px; font-family:inherit; color:#04152c; background:#fff; text-transform:none; letter-spacing:0;}
     .cmdC select:focus{outline:none; border-color:#4A8EF5; box-shadow:0 0 0 2px rgba(74,142,245,.2);}
     .cmdPlus{flex:0 0 28px; height:28px; border:1px solid #4A8EF5; border-radius:6px; background:#eef4ff; color:#123a78; font-size:15px; font-weight:800; cursor:pointer; padding:0;}
@@ -7863,7 +7871,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261102;
+    var APP_VERSION = 20261103;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -11581,13 +11589,17 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           ch('cmdBen', 'Bénéficiaire', e.ben) +
           ch('cmdSoum', 'No de soumission', e.soum) +
           ch('cmdPo', 'PO', e.po) +
-          sel('cmdCentre', 'Centre', e.centre, (typeof CENTRES !== 'undefined' ? CENTRES.slice() : []).sort(function(x, y){ return x.localeCompare(y, 'fr'); }), 'cmdPlusC', 'Ajouter un centre à la liste') +
+          // v1946 — Centre : on écrit, les centres de la liste correspondants sont proposés (datalist)
+          '<label class="cmdC"><span>Centre</span><span class="cmdSel"><input id="cmdCentre" list="cmdCentreL" autocomplete="off" placeholder="Écrire le centre…" value="' + _statEch(e.centre || '') + '">' +
+            '<button type="button" class="cmdPlus" id="cmdPlusC" title="Ajouter un centre à la liste">＋</button></span></label>' +
           ch('cmdRep', 'Rep', e.rep, ' list="cmdRepL"') +
           sel('cmdRaison', 'Raison de l\'attente', e.raison, _cmdToutesRaisons(), 'cmdPlusR', 'Ajouter une raison') +
           sel('cmdLoc', 'Localisation', e.loc, _cmdToutesLocs(), 'cmdPlusL', 'Ajouter une localisation') +
           '<label class="cmdC"><span>Mise en attente le</span><input id="cmdDepuis" type="date" value="' + _statEch(e.depuis || iso) + '"></label>' +
           '<label class="cmdC cmdLarge3"><span>Commentaire</span><input id="cmdNote" value="' + _statEch(e.note || '') + '"></label>' +
         '</div>' +
+        '<datalist id="cmdCentreL">' + (typeof CENTRES !== 'undefined' ? CENTRES.slice() : []).sort(function(x, y){ return x.localeCompare(y, 'fr'); })
+          .map(function(c){ return '<option value="' + _statEch(c) + '">'; }).join('') + '</datalist>' +
         '<datalist id="cmdRepL">' + reps.map(function(r){ return '<option value="' + _statEch(r) + '">'; }).join('') + '</datalist>' +
         '<div class="cmdBtns"><button type="button" class="statImp statMail" id="cmdOk">' + (_cmdEdit ? '✓ Enregistrer' : '＋ Ajouter') + '</button>' +
           (_cmdEdit ? '<button type="button" class="statImp" id="cmdAnn">Annuler</button>' : '') + '</div>';
@@ -11626,7 +11638,8 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       function remettreSaisie(g){ Object.keys(g).forEach(function(id){ var x = document.getElementById(id); if (x) x.value = g[id]; }); }
       var pc = document.getElementById('cmdPlusC');
       if (pc) pc.onclick = function(){
-        var n = (prompt('Nom du nouveau centre :') || '').trim(); if (!n) return;
+        var deja = (document.getElementById('cmdCentre') || {}).value || '';
+        var n = (prompt('Nom du nouveau centre :', deja) || '').trim(); if (!n) return;
         var g = garderSaisie();
         if (typeof CENTRES !== 'undefined' && CENTRES.indexOf(n) < 0){
           CENTRES.push(n);
@@ -11662,7 +11675,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           _statVueEssayages('attente');
         };
       });
-      ['cmdNo','cmdBen','cmdSoum','cmdPo','cmdRep','cmdNote'].forEach(function(id){
+      ['cmdNo','cmdBen','cmdSoum','cmdPo','cmdCentre','cmdRep','cmdNote'].forEach(function(id){
         var x = document.getElementById(id);
         if (x) x.onkeydown = function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); ok.click(); } };
       });
