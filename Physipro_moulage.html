@@ -8,6 +8,18 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1932 - RAPPORT DES MOULAGES : LE COURRIEL A L'ALLURE D'UNE VRAIE PAGE
+    ════════════════════════════════════════════════════
+    • Outlook de Daniel réglé (avec lui) : « Collage à partir d'autres
+      applications » = Conserver la mise en forme source.
+    • Courriel (copie et .eml) : la feuille comme dans le programme — fond
+      gris #d9dfe7, page blanche 816 px bordée, hauteur lettre (1056 px).
+      L'écran et l'impression restent la page seule (tb.html) ; le courriel
+      utilise tb.courriel.
+    • Petits tableaux de centrage (v1930) retirés : chaque valeur est dans un
+      <p align="center"> qui porte la police de sa case (titres en petites
+      majuscules, sans traits parasites).
+
     v1931 - RAPPORT DES MOULAGES : « ✉️ COURRIEL » REVIENT AU COPIER + OUTLOOK
     ════════════════════════════════════════════════════
     • Chez Daniel, le .eml ne s'ouvrait pas (aucune application associée,
@@ -2286,7 +2298,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1931</title>
+  <title>PhysiPro Moulages v1932</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7680,7 +7692,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261088;
+    var APP_VERSION = 20261089;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -10981,18 +10993,20 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         t += '</tbody></table>';
         // v1928 — Outlook (moteur Word) ignore align/text-align sur la CASE : il ne centre que
         //   le PARAGRAPHE. Chaque contenu de case passe donc dans un <p align="center">.
-        // v1930 — au COLLAGE, Outlook garde le centrage d'un TABLEAU (align="center")
-        //   mais jette celui du texte. Chaque valeur est donc posée dans un petit
-        //   tableau centré dans sa case (+ le paragraphe centré pour les autres lecteurs).
-        function centre(mid){
-          return '<table align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border-collapse:collapse"><tr>' +
-                 '<td align="center" style="padding:0;border:0;text-align:center"><p align="center" style="margin:0;text-align:center">' + mid + '</p></td></tr></table>';
+        // v1932 — chaque valeur dans un PARAGRAPHE centré qui porte lui-même la police de sa
+        //   case (Outlook/Word n'hérite pas toujours le style de <td>/<th>). Les petits
+        //   tableaux de la v1930 sont retirés : avec « Conserver la mise en forme source »,
+        //   ils faisaient perdre aux titres leur écriture et ajoutaient des traits.
+        var FONTE = /(?:^|;)\s*((?:font-family|font-size|font-weight|font-style|color|text-transform|letter-spacing|line-height)\s*:[^;]+)/g;
+        function styleP(st){
+          var out = [], m; FONTE.lastIndex = 0;
+          while ((m = FONTE.exec(st))) out.push(m[1].trim());
+          return 'margin:0;text-align:center;' + out.join(';');
         }
-        t = t.replace(/(<t[dh]\b[^>]*>)([\s\S]*?)(<\/t[dh]>)/g, function(m, a, mid, z){
-          if (/<p\b/.test(mid)){   // Commentaires : un petit tableau centré par ligne
-            return a + mid.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/g, function(mm, lg){ return centre(lg); }) + z;
-          }
-          return a + centre(mid) + z;
+        t = t.replace(/(<t[dh]\b[^>]*?style="([^"]*)"[^>]*>)([\s\S]*?)(<\/t[dh]>)/g, function(m, a, st, mid, z){
+          var sp = styleP(st);
+          if (/<p\b/.test(mid)) return a + mid.replace(/<p\b[^>]*style="([^"]*)"/g, function(mm, s0){ return '<p align="center" style="' + sp + ';' + s0 + '"'; }) + z;
+          return a + '<p align="center" style="' + sp + '">' + mid + '</p>' + z;
         });
         H.push('<tr><td style="padding:0 ' + M + 'px">' + t + '</td></tr>');
       }
@@ -11002,7 +11016,14 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         '<td align="right" style="border-top:2px solid ' + NAVY + ';padding-top:7px;text-align:right;font-family:' + P + ';font-size:11px;color:' + GRIS + '">Produit le ' + _statEch(jourLong) + ' à ' + _statEch(heure) + '</td>' +
         '</tr></table></td></tr>');
       H.push('</table>');
-      return { html: H.join(''), texte: T.join('\n'), titre: titre, nb: L.length };
+      var page = H.join('');
+      // v1932 — courriel : la feuille comme dans le programme (fond gris, page blanche bordée, hauteur lettre)
+      var courriel = '<table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#d9dfe7" style="width:100%;background:#d9dfe7;border-collapse:collapse"><tr>' +
+        '<td align="center" valign="top" bgcolor="#d9dfe7" style="background:#d9dfe7;padding:28px 12px">' +
+          '<table cellpadding="0" cellspacing="0" border="0" width="' + (W + 2) + '" align="center" bgcolor="#ffffff" style="width:' + (W + 2) + 'px;background:#ffffff;border:1px solid #aab6c6;border-collapse:collapse;margin:0 auto">' +
+            '<tr><td valign="top" height="1056" bgcolor="#ffffff" style="background:#ffffff;height:1056px;vertical-align:top;padding:0">' + page + '</td></tr>' +
+          '</table></td></tr></table>';
+      return { html: page, courriel: courriel, texte: T.join('\n'), titre: titre, nb: L.length };
     }
 
     function _statVueEssayages(){
@@ -11035,10 +11056,10 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       function plier(b){ return b.replace(/.{1,76}/g, '$&\r\n'); }
       var B = '----=_PhysiPro_' + Date.now().toString(36);
       var logo = window.PP_LOGO || '', cid = 'logo-physipro@physipro';
-      var corps = tb.html;
+      var corps = tb.courriel || tb.html;
       if (logo) corps = corps.split(logo).join('cid:' + cid);
       var html = '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>' + _statEch(tb.titre) + '</title></head>' +
-                 '<body style="margin:0;padding:16px 0;background:#ffffff">' + corps + '</body></html>';
+                 '<body style="margin:0;padding:0;background:#d9dfe7">' + corps + '</body></html>';
       var L = [
         'X-Unsent: 1',
         'To: ',
@@ -11101,7 +11122,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         setTimeout(function(){ btn.textContent = lib; btn.classList.remove('ok'); }, 3500);
       }
       function secours(){
-        var d = document.createElement('div'); d.innerHTML = tb.html;
+        var d = document.createElement('div'); d.innerHTML = tb.courriel || tb.html;
         d.style.cssText = 'position:fixed;left:-99999px;top:0'; document.body.appendChild(d);
         var sel = window.getSelection(), rg = document.createRange();
         rg.selectNodeContents(d); sel.removeAllRanges(); sel.addRange(rg);
@@ -11111,7 +11132,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
         try {
           navigator.clipboard.write([new ClipboardItem({
-            'text/html':  new Blob([tb.html],  { type: 'text/html' }),
+            'text/html':  new Blob([tb.courriel || tb.html],  { type: 'text/html' }),
             'text/plain': new Blob([tb.texte], { type: 'text/plain' }) })]).then(ouvrir, secours);
           return;
         } catch(e){}
