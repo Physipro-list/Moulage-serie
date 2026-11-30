@@ -8,6 +8,18 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1929 - RAPPORT DES MOULAGES : « ✉️ COURRIEL » SANS COLLAGE (FICHIER .EML)
+    ════════════════════════════════════════════════════
+    • Vérifié : Chrome met bien sur le presse-papiers le HTML complet
+      (paragraphes centrés, police, tailles). C'est Outlook, au collage
+      (« Fusionner la mise en forme »), qui jetait centrage et police.
+    • « ✉️ Courriel » télécharge maintenant « Rapport des moulages en
+      essayage AAAA-MM-JJ.eml » (X-Unsent: 1, multipart/related, HTML en
+      base64 UTF-8, logo joint en cid:) : en l'ouvrant, Outlook crée un
+      NOUVEAU message avec la mise en forme exacte ; il reste les
+      destinataires. Avis vert sous les boutons.
+    • « ⧉ Copier » garde l'ancienne méthode (Ctrl+V) au besoin.
+
     v1928 - RAPPORT DES MOULAGES : TABLEAU CENTRÉ DANS OUTLOOK
     ════════════════════════════════════════════════════
     • Outlook (moteur de Word) gardait le centrage vertical (valign) mais
@@ -2257,7 +2269,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1928</title>
+  <title>PhysiPro Moulages v1929</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7651,7 +7663,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261085;
+    var APP_VERSION = 20261086;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -10974,13 +10986,68 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         '<div class="statOutils">' +
           '<button type="button" class="statImp" id="statEssImp"' + (tb.nb ? '' : ' disabled') + '>🖨 Imprimer</button>' +
           '<button type="button" class="statImp statMail" id="statEssMail"' + (tb.nb ? '' : ' disabled') +
-            ' title="Copier ce rapport et ouvrir Outlook">✉️ Courriel</button>' +
+            ' title="Crée le courriel : ouvre le fichier téléchargé, Outlook l\'affiche prêt à envoyer">✉️ Courriel</button>' +
+          '<button type="button" class="statImp" id="statEssCopie"' + (tb.nb ? '' : ' disabled') +
+            ' title="Ancienne méthode : copier le rapport (Ctrl+V dans un courriel)">⧉ Copier</button>' +
         '</div>' +
+        '<div id="statEssAvis" style="display:none;margin:-2px auto 8px;max-width:816px;background:#e8f5ec;border:1px solid #bfe0ca;color:#145c2f;' +
+          'border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:600;text-align:center"></div>' +
         '<div class="statPage">' + tb.html + '</div>';
       corps.scrollTop = 0;
       document.getElementById('statEssImp').onclick = function(){ _statEssImprimer(tb); };
-      var bm = document.getElementById('statEssMail');
-      bm.onclick = function(){ _statEssCourriel(bm, tb); };
+      document.getElementById('statEssMail').onclick = function(){ _statEssEml(tb); };
+      var bc = document.getElementById('statEssCopie');
+      bc.onclick = function(){ _statEssCourriel(bc, tb); };
+    }
+
+    // v1929 — COURRIEL SANS COLLAGE : un fichier .eml (X-Unsent: 1) que Outlook ouvre
+    //   comme un NOUVEAU message, avec la mise en forme exacte. Le collage (Ctrl+V)
+    //   passait par le réglage de collage d'Outlook (« Fusionner la mise en forme »)
+    //   qui jetait le centrage et la police. Logo joint en image intégrée (cid:).
+    function _statEssEml(tb){
+      function b64Texte(t){ return btoa(unescape(encodeURIComponent(t))); }
+      function plier(b){ return b.replace(/.{1,76}/g, '$&\r\n'); }
+      var B = '----=_PhysiPro_' + Date.now().toString(36);
+      var logo = window.PP_LOGO || '', cid = 'logo-physipro@physipro';
+      var corps = tb.html;
+      if (logo) corps = corps.split(logo).join('cid:' + cid);
+      var html = '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>' + _statEch(tb.titre) + '</title></head>' +
+                 '<body style="margin:0;padding:16px 0;background:#ffffff">' + corps + '</body></html>';
+      var L = [
+        'X-Unsent: 1',
+        'To: ',
+        'Subject: =?UTF-8?B?' + b64Texte(tb.titre) + '?=',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/related; boundary="' + B + '"; type="text/html"',
+        '',
+        '--' + B,
+        'Content-Type: text/html; charset="utf-8"',
+        'Content-Transfer-Encoding: base64',
+        '',
+        plier(b64Texte(html))
+      ];
+      if (logo){
+        L.push('--' + B,
+               'Content-Type: image/png; name="logo-physipro.png"',
+               'Content-Transfer-Encoding: base64',
+               'Content-ID: <' + cid + '>',
+               'Content-Disposition: inline; filename="logo-physipro.png"',
+               '',
+               plier(logo.slice(logo.indexOf(',') + 1)));
+      }
+      L.push('--' + B + '--', '');
+      var blob = new Blob([L.join('\r\n')], { type: 'message/rfc822' });
+      var d = new Date(), jour = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Rapport des moulages en essayage ' + jour + '.eml';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+      var av = document.getElementById('statEssAvis');
+      if (av){
+        av.innerHTML = '✓ Courriel créé : ouvre le fichier <b>' + _statEch(a.download) + '</b> (barre des téléchargements) — Outlook l\'ouvre prêt à envoyer, il reste à choisir les destinataires.';
+        av.style.display = 'block';
+      }
     }
 
     function _statEssImprimer(tb){
