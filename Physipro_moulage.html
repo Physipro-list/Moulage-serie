@@ -8,6 +8,18 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1933 - RAPPORT DES MOULAGES : « 📄 ENVOYER LE PDF »
+    ════════════════════════════════════════════════════
+    • Remplace « Fichier Outlook ». Un clic : le rapport devient un PDF
+      lettre (dessiné dans le navigateur, sans bibliothèque ni Internet,
+      coupé entre les rangées), puis un brouillon .eml s'ouvre dans Outlook
+      avec : objet « Rapport des moulages en essayage — semaine du <lundi> »,
+      texte « Bonjour Mario, voici le rapport… semaine du … » + chiffres clés,
+      PDF joint « Rapport des moulages en essayage - semaine du AAAA-MM-JJ.pdf ».
+    • Semaine du = lundi de la semaine en cours.
+    • Pour l'ouverture automatique : .eml → Outlook (classique) dans Windows
+      et « Toujours ouvrir les fichiers de ce type » dans Chrome.
+
     v1932 - RAPPORT DES MOULAGES : LE COURRIEL A L'ALLURE D'UNE VRAIE PAGE
     ════════════════════════════════════════════════════
     • Outlook de Daniel réglé (avec lui) : « Collage à partir d'autres
@@ -2298,7 +2310,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1932</title>
+  <title>PhysiPro Moulages v1933</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7692,7 +7704,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261089;
+    var APP_VERSION = 20261090;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -11023,7 +11035,8 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           '<table cellpadding="0" cellspacing="0" border="0" width="' + (W + 2) + '" align="center" bgcolor="#ffffff" style="width:' + (W + 2) + 'px;background:#ffffff;border:1px solid #aab6c6;border-collapse:collapse;margin:0 auto">' +
             '<tr><td valign="top" height="1056" bgcolor="#ffffff" style="background:#ffffff;height:1056px;vertical-align:top;padding:0">' + page + '</td></tr>' +
           '</table></td></tr></table>';
-      return { html: page, courriel: courriel, texte: T.join('\n'), titre: titre, nb: L.length };
+      return { html: page, courriel: courriel, texte: T.join('\n'), titre: titre, nb: L.length,
+               stats: { total: L.length, nV: nV, nJ: nJ, p65: p65 } };
     }
 
     function _statVueEssayages(){
@@ -11034,8 +11047,8 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           '<button type="button" class="statImp" id="statEssImp"' + (tb.nb ? '' : ' disabled') + '>🖨 Imprimer</button>' +
           '<button type="button" class="statImp statMail" id="statEssMail"' + (tb.nb ? '' : ' disabled') +
             ' title="Copie le rapport et ouvre un nouveau courriel Outlook : Ctrl+V dans le message">✉️ Courriel</button>' +
-          '<button type="button" class="statImp" id="statEssEml"' + (tb.nb ? '' : ' disabled') +
-            ' title="Télécharge le courriel en fichier .eml (mise en forme exacte) — à ouvrir avec Outlook">📄 Fichier Outlook</button>' +
+          '<button type="button" class="statImp statMail" id="statEssPdf"' + (tb.nb ? '' : ' disabled') +
+            ' title="Prépare le PDF du rapport et un courriel Outlook avec le PDF joint et le texte à Mario">📄 Envoyer le PDF</button>' +
         '</div>' +
         '<div id="statEssAvis" style="display:none;margin:-2px auto 8px;max-width:816px;background:#e8f5ec;border:1px solid #bfe0ca;color:#145c2f;' +
           'border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:600;text-align:center"></div>' +
@@ -11044,56 +11057,159 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       document.getElementById('statEssImp').onclick = function(){ _statEssImprimer(tb); };
       var bm = document.getElementById('statEssMail');
       bm.onclick = function(){ _statEssCourriel(bm, tb); };   // v1931 — de retour : copie + Outlook s'ouvre
-      document.getElementById('statEssEml').onclick = function(){ _statEssEml(tb); };
+      var bp = document.getElementById('statEssPdf');
+      bp.onclick = function(){ _statEnvoyerPdf(tb, bp); };
     }
 
-    // v1929 — COURRIEL SANS COLLAGE : un fichier .eml (X-Unsent: 1) que Outlook ouvre
-    //   comme un NOUVEAU message, avec la mise en forme exacte. Le collage (Ctrl+V)
-    //   passait par le réglage de collage d'Outlook (« Fusionner la mise en forme »)
-    //   qui jetait le centrage et la police. Logo joint en image intégrée (cid:).
-    function _statEssEml(tb){
-      function b64Texte(t){ return btoa(unescape(encodeURIComponent(t))); }
-      function plier(b){ return b.replace(/.{1,76}/g, '$&\r\n'); }
-      var B = '----=_PhysiPro_' + Date.now().toString(36);
-      var logo = window.PP_LOGO || '', cid = 'logo-physipro@physipro';
-      var corps = tb.courriel || tb.html;
-      if (logo) corps = corps.split(logo).join('cid:' + cid);
-      var html = '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>' + _statEch(tb.titre) + '</title></head>' +
-                 '<body style="margin:0;padding:0;background:#d9dfe7">' + corps + '</body></html>';
-      var L = [
-        'X-Unsent: 1',
-        'To: ',
-        'Subject: =?UTF-8?B?' + b64Texte(tb.titre) + '?=',
-        'MIME-Version: 1.0',
-        'Content-Type: multipart/related; boundary="' + B + '"; type="text/html"',
-        '',
-        '--' + B,
-        'Content-Type: text/html; charset="utf-8"',
-        'Content-Transfer-Encoding: base64',
-        '',
-        plier(b64Texte(html))
-      ];
-      if (logo){
-        L.push('--' + B,
-               'Content-Type: image/png; name="logo-physipro.png"',
-               'Content-Transfer-Encoding: base64',
-               'Content-ID: <' + cid + '>',
-               'Content-Disposition: inline; filename="logo-physipro.png"',
-               '',
-               plier(logo.slice(logo.indexOf(',') + 1)));
+    // v1933 — « 📄 ENVOYER LE PDF » : tout se fait dans le navigateur, sans bibliothèque
+    //   ni Internet. 1) la page du rapport est dessinée en image (SVG foreignObject →
+    //   canvas, ×2), coupée en pages lettre ENTRE les rangées du tableau ; 2) un vrai
+    //   fichier PDF est écrit à la main (une image JPEG par page) ; 3) un brouillon
+    //   .eml (X-Unsent) contient l'objet, le texte « Bonjour Mario, … » et le PDF joint.
+    //   Outlook l'ouvre prêt à envoyer (.eml associé à Outlook classique).
+    function _rapLundi(){
+      var d = new Date(); d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    async function _rapCanvasPages(html){
+      var PW = 816, PH = 1056, MH = 40, SC = 2;
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + PW + 'px;background:#fff';
+      box.innerHTML = html;
+      document.body.appendChild(box);
+      var imgs = box.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++){ try { await imgs[i].decode(); } catch(e){} }
+      var haut = Math.ceil(box.getBoundingClientRect().height), o = box.getBoundingClientRect().top;
+      var fins = Array.prototype.map.call(box.querySelectorAll('tbody tr'), function(tr){ return Math.round(tr.getBoundingClientRect().bottom - o); });
+      var th = box.querySelector('thead'), thR = th ? th.getBoundingClientRect() : null;
+      var thY = thR ? Math.round(thR.top - o) : 0, thH = thR ? Math.round(thR.height) : 0;   // titres des colonnes, répétés
+      box.remove();
+      // coupes : on remplit chaque page jusqu'à la dernière rangée entière qui y entre
+      var tranches = [], y = 0, prem = true;
+      while (y < haut - 1){
+        var rep = (!prem && thH && y < (fins.length ? fins[fins.length - 1] : 0)) ? thH : 0;   // page suivante au milieu du tableau
+        var place = prem ? PH - MH : PH - 2 * MH - rep, lim = y + place, fin = lim;
+        if (lim < haut){
+          var ok = fins.filter(function(b){ return b > y + 50 && b <= lim; });
+          if (ok.length) fin = ok[ok.length - 1];
+        } else fin = haut;
+        tranches.push({ y: y, h: fin - y, haut: prem ? 0 : MH, rep: rep });
+        y = fin; prem = false;
       }
-      L.push('--' + B + '--', '');
-      var blob = new Blob([L.join('\r\n')], { type: 'message/rfc822' });
-      var d = new Date(), jour = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'Rapport des moulages en essayage ' + jour + '.eml';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
-      var av = document.getElementById('statEssAvis');
-      if (av){
-        av.innerHTML = '✓ Fichier téléchargé : <b>' + _statEch(a.download) + '</b> — clique dessus dans les téléchargements de Chrome ; s\'il ne s\'ouvre pas dans Outlook, fais clic droit → Ouvrir avec → Outlook.';
-        av.style.display = 'block';
+      // dessin de toute la page en une image
+      var xml = new XMLSerializer().serializeToString(
+        new DOMParser().parseFromString('<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + PW + 'px;background:#ffffff">' + html + '</div>', 'text/html').body.firstChild);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + PW + '" height="' + haut + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
+      var im = new Image();
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await im.decode();
+      var tout = document.createElement('canvas');
+      tout.width = PW * SC; tout.height = haut * SC;
+      var tx = tout.getContext('2d');
+      tx.fillStyle = '#ffffff'; tx.fillRect(0, 0, tout.width, tout.height);
+      tx.drawImage(im, 0, 0, tout.width, tout.height);
+      return tranches.map(function(t){   // une toile par page lettre
+        var c = document.createElement('canvas');
+        c.width = PW * SC; c.height = PH * SC;
+        var x = c.getContext('2d');
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+        if (t.rep) x.drawImage(tout, 0, thY * SC, PW * SC, thH * SC, 0, t.haut * SC, PW * SC, thH * SC);
+        x.drawImage(tout, 0, t.y * SC, PW * SC, t.h * SC, 0, (t.haut + t.rep) * SC, PW * SC, t.h * SC);
+        return c;
+      });
+    }
+    function _rapPdfOctets(pages){
+      // PDF minimal : une image JPEG pleine page (lettre 612 × 792 pt) par page
+      var enc = new TextEncoder(), morceaux = [], pos = 0, offs = [];
+      function ecr(x){ var b = (typeof x === 'string') ? enc.encode(x) : x; morceaux.push(b); pos += b.length; }
+      function obj(n, corps){ offs[n] = pos; ecr(n + ' 0 obj\n'); corps(); ecr('\nendobj\n'); }
+      var n = pages.length, jpgs = pages.map(function(c){
+        var b = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), u = new Uint8Array(b.length);
+        for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        return { o: u, w: c.width, h: c.height };
+      });
+      ecr('%PDF-1.4\n%âãÏÓ\n');
+      obj(1, function(){ ecr('<< /Type /Catalog /Pages 2 0 R >>'); });
+      var kids = []; for (var i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+      obj(2, function(){ ecr('<< /Type /Pages /Count ' + n + ' /Kids [' + kids.join(' ') + '] >>'); });
+      jpgs.forEach(function(j, i){
+        var p = 3 + i * 3, im = p + 1, ct = p + 2, flux = 'q 612 0 0 792 0 0 cm /Im0 Do Q';
+        obj(p, function(){ ecr('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 ' + im + ' 0 R >> >> /Contents ' + ct + ' 0 R >>'); });
+        obj(im, function(){ ecr('<< /Type /XObject /Subtype /Image /Width ' + j.w + ' /Height ' + j.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + j.o.length + ' >>\nstream\n'); ecr(j.o); ecr('\nendstream'); });
+        obj(ct, function(){ ecr('<< /Length ' + flux.length + ' >>\nstream\n' + flux + '\nendstream'); });
+      });
+      var total = 3 + n * 3, xref = pos;
+      var X = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+      for (var k = 1; k < total; k++) X += String(offs[k]).padStart(10, '0') + ' 00000 n \n';
+      ecr(X + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+      var out = new Uint8Array(pos), at = 0;
+      morceaux.forEach(function(m){ out.set(m, at); at += m.length; });
+      return out;
+    }
+    function _b64Octets(u){
+      var s = '', CH = 0x8000;
+      for (var i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH));
+      return btoa(s);
+    }
+    async function _statEnvoyerPdf(tb, btn){
+      var lib = btn ? btn.textContent : '';
+      if (btn){ btn.disabled = true; btn.textContent = '⏳ Préparation du PDF…'; }
+      try {
+        var pages = await _rapCanvasPages(tb.html);
+        var pdf = _rapPdfOctets(pages);
+        var lundi = _rapLundi(), semaine = formatDateLongFR(lundi, true), st = tb.stats || {};
+        var nomPdf = 'Rapport des moulages en essayage - semaine du ' + lundi + '.pdf';
+        var objet = 'Rapport des moulages en essayage — semaine du ' + semaine;
+        var F = 'font-family:Calibri,Segoe UI,Arial,sans-serif;font-size:11pt;color:#1c2b36;margin:0 0 12px';
+        var corps = '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body>' +
+          '<p style="' + F + '">Bonjour Mario,</p>' +
+          '<p style="' + F + '">Voici le rapport des moulages en essayage pour la semaine du ' + _statEch(semaine) + '.</p>' +
+          '<p style="' + F + '">En bref : <b>' + (st.total || 0) + ' moulages en essayage</b> — ' + (st.nV || 0) + ' depuis moins de 47 jours, ' +
+            (st.nJ || 0) + ' de 47 à 65 jours et <b>' + (st.p65 || 0) + ' depuis plus de 65 jours</b>. ' +
+            'Le détail par moulage (dates de départ, dates d\'essayage prévues et commentaires) se trouve dans le PDF joint.</p>' +
+          '<p style="' + F + '">Bonne journée,</p>' +
+          '<p style="' + F + '">Daniel Charest<br>Atelier · Fabrication moulage — PhysiPro</p>' +
+          '</body></html>';
+        function b64T(t){ return btoa(unescape(encodeURIComponent(t))); }
+        function plier(b){ return b.replace(/.{1,76}/g, '$&\r\n'); }
+        var B = '----=_PhysiPro_' + Date.now().toString(36);
+        var L = [
+          'X-Unsent: 1',
+          'To: ',
+          'Subject: =?UTF-8?B?' + b64T(objet) + '?=',
+          'MIME-Version: 1.0',
+          'Content-Type: multipart/mixed; boundary="' + B + '"',
+          '',
+          '--' + B,
+          'Content-Type: text/html; charset="utf-8"',
+          'Content-Transfer-Encoding: base64',
+          '',
+          plier(b64T(corps)),
+          '--' + B,
+          'Content-Type: application/pdf; name="=?UTF-8?B?' + b64T(nomPdf) + '?="',
+          'Content-Transfer-Encoding: base64',
+          'Content-Disposition: attachment; filename="=?UTF-8?B?' + b64T(nomPdf) + '?="',
+          '',
+          plier(_b64Octets(pdf)),
+          '--' + B + '--',
+          ''
+        ];
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'message/rfc822' }));
+        a.download = 'Courriel - rapport des moulages - semaine du ' + lundi + '.eml';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+        var av = document.getElementById('statEssAvis');
+        if (av){
+          av.innerHTML = '✓ Courriel prêt (PDF joint, ' + pages.length + ' page' + (pages.length > 1 ? 's' : '') + ') : il s\'ouvre dans Outlook — sinon, clique sur le fichier dans les téléchargements de Chrome.';
+          av.style.display = 'block';
+        }
+      } catch(e){
+        console.error('Envoyer le PDF :', e);
+        alert('Le PDF n\'a pas pu être préparé : ' + ((e && e.message) || e));
+      } finally {
+        if (btn){ btn.disabled = false; btn.textContent = lib; }
       }
     }
 
