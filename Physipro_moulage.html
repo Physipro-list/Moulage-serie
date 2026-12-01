@@ -8,6 +8,35 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1953 - COMMANDES CLIENTS : SÉPARÉES PAR RAISON
+    ════════════════════════════════════════════════════
+    • La feuille (écran, impression, PDF, courriel) sépare les commandes en
+      groupes, chacun avec sa bande de titre et son total :
+      EN ATTENTE DE MATÉRIEL (classées par matériau) · EN QUESTIONNEMENT ·
+      AUTRES RAISONS. La numérotation # repart à 1 dans chaque groupe.
+    • Groupe choisi d'après la raison (_cmdGroupe) ; un groupe vide n'apparaît pas.
+
+    v1952 - COMMANDES CLIENTS : MATÉRIAU EN ATTENTE
+    ════════════════════════════════════════════════════
+    • Nouveau champ « Matériau en attente » (champ c.mat) dans le formulaire,
+      avec les matériaux déjà utilisés proposés à l'écriture.
+    • La raison de départ « En attente de matériaux » devient « En attente
+      de matériel » (les commandes déjà entrées gardent leur texte).
+    • Règle : un matériau écrit → raison « En attente de matériel » posée
+      d'office ; raison de matériel sans matériau → refusé (on le demande).
+    • Feuille, PDF, courriel : colonne Raison = « En attente de matériel :
+      <matériau> ».
+
+    v1951 - COMMANDES CLIENTS : PLUSIEURS NUMÉROS D'UN COUP
+    ════════════════════════════════════════════════════
+    • Le champ « No de commande » accepte une liste (séparée par des
+      tirets, virgules, espaces ou retours de ligne, ex. 299905-300048-…).
+      « ＋ Ajouter » crée une commande par numéro, toutes avec le même PO,
+      centre, raison, localisation, date et commentaire.
+    • Un numéro déjà dans la liste n'est pas ajouté en double (avis à la fin).
+    • Coller une liste sur plusieurs lignes : les retours de ligne sont
+      changés en virgules au collage. En mode ✎ Modifier : un seul numéro.
+
     v1950 - COMMANDES CLIENTS : SOUMISSION ET REP RETIRÉES
     ════════════════════════════════════════════════════
     • No de soumission et Rep ne sont plus demandés ni affichés (formulaire,
@@ -2451,7 +2480,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1950</title>
+  <title>PhysiPro Moulages v1953</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -2955,7 +2984,6 @@
     .cmdC input{width:100%; box-sizing:border-box; min-width:0; height:28px; border:1px solid #c6d2e1; border-radius:6px; padding:0 8px; font-size:13px; font-family:inherit; color:#04152c; text-transform:none; letter-spacing:0;}
     .cmdC input:focus{outline:none; border-color:#4A8EF5; box-shadow:0 0 0 2px rgba(74,142,245,.2);}
     .cmdLarge{grid-column:span 4;}
-    .cmdLarge2{grid-column:span 2;}
     .cmdBtns{display:flex; gap:8px; justify-content:flex-end; margin-top:10px;}
     .statCorps .statOutils{position:sticky; top:-10px; z-index:2; background:#d9dfe7;
       padding:6px 0; margin:-4px 0 6px; justify-content:center;}
@@ -7899,7 +7927,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261107;
+    var APP_VERSION = 20261110;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -11102,7 +11130,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     var _cmdListe = null, _cmdLocal = false, _cmdEdit = null;
     // v1944 — raisons d'attente des commandes clients : liste de départ + celles ajoutées (« ＋ »),
     //   gardées dans le même nœud, clé « _raisons » (une seule règle Firebase).
-    var CMD_RAISONS_BASE = ['En questionnement', 'En attente de matériaux'], _cmdRaisons = [];
+    var CMD_RAISONS_BASE = ['En questionnement', 'En attente de matériel'], _cmdRaisons = [];
     var CMD_LS_R = 'pp_commandesClientsRaisons';
     // v1945 — localisations : Magasin, Atelier, Couture + celles ajoutées (« ＋ »), clé « _locs »
     var CMD_LOCS_BASE = ['Magasin', 'Atelier', 'Couture'], _cmdLocs = [], CMD_LS_L = 'pp_commandesClientsLocs';
@@ -11170,6 +11198,12 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
               'Elle est gardée sur ce poste en attendant.');
       });
     }
+    // v1953 — groupes de la feuille des commandes clients, d'après la raison
+    var CMD_GROUPES = ['EN ATTENTE DE MATÉRIEL', 'EN QUESTIONNEMENT', 'AUTRES RAISONS'];
+    function _cmdGroupe(raison){
+      raison = String(raison || '');
+      return /mat[ée]ri/i.test(raison) ? 0 : /questionn/i.test(raison) ? 1 : 2;
+    }
     function _rapAttente(){
       var L = [], auj = new Date(); auj.setHours(0, 0, 0, 0);
       var liste = _cmdListe || {};
@@ -11181,9 +11215,11 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         var com = [];
         if (v(c.note)) com.push(['', v(c.note)]);
         L.push({ id: k, no: v(c.no), ben: v(c.ben), soum: v(c.soum), po: v(c.po), centre: v(c.centre), rep: v(c.rep), loc: v(c.loc),
-                 raison: v(c.raison), depuis: m ? m[0] : '', jours: jours, prov: '', com: com });
+                 raison: v(c.raison) + (v(c.mat) ? ' : ' + v(c.mat) : ''), mat: v(c.mat), gr: _cmdGroupe(v(c.raison) || (v(c.mat) ? 'matériel' : '')), depuis: m ? m[0] : '', jours: jours, prov: '', com: com });
       });
       L.sort(function(a, b){
+        if (a.gr !== b.gr) return a.gr - b.gr;                                            // v1953 — groupe d'abord
+        if (a.gr === 0 && a.mat !== b.mat) return a.mat.localeCompare(b.mat, 'fr');       // matériel : par matériau
         if ((a.jours === null) !== (b.jours === null)) return a.jours === null ? 1 : -1;
         if (a.jours !== b.jours) return b.jours - a.jours;
         return a.no.localeCompare(b.no, 'fr', { numeric: true });
@@ -11290,7 +11326,18 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         cols.forEach(function(c){ t += '<th align="center" valign="middle" bgcolor="' + NAVY + '" width="' + c[1] + '" style="' + th + 'width:' + c[1] + 'px">' + c[0] + '</th>'; });
         t += '</tr></thead><tbody>';
         T.push(ATT ? 'DÉTAIL DES COMMANDES CLIENTS (' + L.length + ' en attente)' : 'DÉTAIL DES MOULAGES EN ESSAYAGE (' + L.length + ' en essayage)', cols.map(function(c){ return c[0]; }).join('\t'));
+        var grPrec = -1, nGr = 0;   // v1953 — bande de titre à chaque nouveau groupe (commandes clients)
         L.forEach(function(e, i){
+          if (ATT){
+            if (e.gr !== grPrec){
+              grPrec = e.gr; nGr = 0;
+              var nb = L.filter(function(x){ return x.gr === e.gr; }).length;
+              t += '<tr style="page-break-after:avoid;break-after:avoid"><td colspan="' + cols.length + '" bgcolor="#dde9fd" style="font-family:' + P + ';font-size:11.5px;font-weight:bold;letter-spacing:1.2px;color:' + NAVY + ';background:#dde9fd;padding:7px 8px;border:1px solid ' + FIL + ';border-left:4px solid ' + AZ + ';text-align:left;' + E + '">' +
+                   CMD_GROUPES[e.gr] + '<span style="letter-spacing:.3px;font-weight:normal">&nbsp;&nbsp;(' + nb + ')</span></td></tr>';
+              T.push('', CMD_GROUPES[e.gr] + ' (' + nb + ')');
+            }
+            i = nGr++;
+          }
           var fond = i % 2 ? '#f4f7fb' : '#ffffff';
           var bg = ' bgcolor="' + fond + '"', bgs = 'background:' + fond + ';';
           var jTxt = e.jours === null ? 'non inscrite' : String(e.jours);
@@ -11614,7 +11661,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         '<div class="cmdTit">' + (_cmdEdit ? '✎ Modifier la commande' : '＋ Ajouter une commande client') +
           (_cmdLocal ? '<b class="cmdLoc">gardée sur ce poste (Firebase refuse le nœud ' + CMD_NOEUD + ')</b>' : '') + '</div>' +
         '<div class="cmdGrille">' +
-          ch('cmdNo', 'No de commande *', e.no, ' autocomplete="off"') +
+          ch('cmdNo', 'No de commande *', e.no, ' autocomplete="off"' + (_cmdEdit ? '' : ' placeholder="Un ou plusieurs : 300700-300722-…"')) +
           ch('cmdPo', 'PO', e.po) +
           // v1946 — Centre : on écrit, les centres de la liste correspondants sont proposés (datalist)
           '<label class="cmdC"><span>Centre</span><span class="cmdSel"><input id="cmdCentre" list="cmdCentreL" autocomplete="off" placeholder="Écrire le centre…" value="' + _statEch(e.centre || '') + '">' +
@@ -11622,8 +11669,12 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           sel('cmdRaison', 'Raison de l\'attente', e.raison, _cmdToutesRaisons(), 'cmdPlusR', 'Ajouter une raison') +
           sel('cmdLoc', 'Localisation', e.loc, _cmdToutesLocs(), 'cmdPlusL', 'Ajouter une localisation') +
           '<label class="cmdC"><span>Mise en attente le</span><input id="cmdDepuis" type="date" value="' + _statEch(e.depuis || iso) + '"></label>' +
-          '<label class="cmdC cmdLarge2"><span>Commentaire</span><input id="cmdNote" value="' + _statEch(e.note || '') + '"></label>' +
+          // v1952 — matériau en attente (proposés : ceux déjà utilisés dans la liste)
+          '<label class="cmdC"><span>Matériau en attente</span><input id="cmdMat" list="cmdMatL" autocomplete="off" placeholder="ex. Sunmate medium 1/2&quot;" value="' + _statEch(e.mat || '') + '"></label>' +
+          '<label class="cmdC"><span>Commentaire</span><input id="cmdNote" value="' + _statEch(e.note || '') + '"></label>' +
         '</div>' +
+        '<datalist id="cmdMatL">' + Object.keys(_cmdListe || {}).reduce(function(a, k){ var m = _cmdListe[k] && _cmdListe[k].mat; if (m && a.indexOf(m) < 0) a.push(m); return a; }, [])
+          .sort(function(x, y){ return x.localeCompare(y, 'fr'); }).map(function(m){ return '<option value="' + _statEch(m) + '">'; }).join('') + '</datalist>' +
         '<datalist id="cmdCentreL">' + (typeof CENTRES !== 'undefined' ? CENTRES.slice() : []).sort(function(x, y){ return x.localeCompare(y, 'fr'); })
           .map(function(c){ return '<option value="' + _statEch(c) + '">'; }).join('') + '</datalist>' +
         '<div class="cmdBtns"><button type="button" class="statImp statMail" id="cmdOk">' + (_cmdEdit ? '✓ Enregistrer' : '＋ Ajouter') + '</button>' +
@@ -11636,18 +11687,41 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       if (ok) ok.onclick = function(){
         var no = val('cmdNo');
         if (!no){ alert('Le numéro de commande est obligatoire.'); document.getElementById('cmdNo').focus(); return; }
-        var id = _cmdEdit || ('c' + Date.now().toString(36));
-        var anc = (_cmdListe[id] || {});
-        _cmdSauver(id, { no: no, ben: anc.ben || '', soum: anc.soum || '', po: val('cmdPo'), centre: val('cmdCentre'), rep: anc.rep || '',
-                         loc: val('cmdLoc'), raison: val('cmdRaison'), depuis: val('cmdDepuis'), note: val('cmdNote'),
-                         cree: anc.cree || Date.now(), modifie: Date.now() });
+        // v1952 — matériau en attente : la raison et le matériau vont toujours ensemble
+        var mat = val('cmdMat'), rs = document.getElementById('cmdRaison');
+        if (mat && rs && !/mat[ée]ri/i.test(rs.value)){
+          if (_cmdToutesRaisons().indexOf('En attente de matériel') < 0) _cmdAjouterRaison('En attente de matériel');
+          var o = Array.prototype.filter.call(rs.options, function(x){ return x.value === 'En attente de matériel'; })[0];
+          if (!o){ o = document.createElement('option'); o.textContent = 'En attente de matériel'; rs.appendChild(o); }
+          rs.value = 'En attente de matériel';
+        }
+        if (!mat && rs && /mat[ée]ri/i.test(rs.value)){
+          alert('Écris le matériau en attente (ex. Sunmate medium 1/2").'); document.getElementById('cmdMat').focus(); return;
+        }
+        // v1951 — plusieurs numéros d'un coup (tirets, virgules, espaces, retours de ligne)
+        var nos = no.split(/[\s,;\-]+/).filter(function(x){ return x; });
+        if (_cmdEdit && nos.length > 1){ alert('En modification, un seul numéro de commande.'); return; }
+        var deja = {};
+        Object.keys(_cmdListe).forEach(function(k){ var c = _cmdListe[k]; if (k !== _cmdEdit && c && c.no) deja[String(c.no).replace(/^0+/, '')] = 1; });
+        var doublons = [], t = Date.now(), n0 = 0;
+        nos.forEach(function(num){
+          var cle = num.replace(/^0+/, '');
+          if (deja[cle]){ doublons.push(num); return; }
+          deja[cle] = 1;
+          var id = _cmdEdit || ('c' + (t + n0++).toString(36));
+          var anc = (_cmdListe[id] || {});
+          _cmdSauver(id, { no: num, ben: anc.ben || '', soum: anc.soum || '', po: val('cmdPo'), centre: val('cmdCentre'), rep: anc.rep || '',
+                           loc: val('cmdLoc'), raison: val('cmdRaison'), mat: mat, depuis: val('cmdDepuis'), note: val('cmdNote'),
+                           cree: anc.cree || Date.now(), modifie: Date.now() });
+        });
         _cmdEdit = null;
         _statVueEssayages('attente');
+        if (doublons.length) alert('Déjà dans la liste, pas ajoutée' + (doublons.length > 1 ? 's' : '') + ' en double :\n' + doublons.join(', '));
         var n = document.getElementById('cmdNo'); if (n) n.focus();
       };
       // v1944 — « ＋ » : ajoute à la liste puis choisit la nouvelle valeur, sans perdre la saisie en cours
       function garderSaisie(){
-        var g = {}; ['cmdNo','cmdPo','cmdCentre','cmdLoc','cmdRaison','cmdDepuis','cmdNote'].forEach(function(id){ var x = document.getElementById(id); if (x) g[id] = x.value; });
+        var g = {}; ['cmdNo','cmdPo','cmdCentre','cmdLoc','cmdRaison','cmdDepuis','cmdMat','cmdNote'].forEach(function(id){ var x = document.getElementById(id); if (x) g[id] = x.value; });
         return g;
       }
       function remettreSaisie(g){ Object.keys(g).forEach(function(id){ var x = document.getElementById(id); if (x) x.value = g[id]; }); }
@@ -11708,7 +11782,17 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           _statVueEssayages('attente');
         };
       });
-      ['cmdNo','cmdPo','cmdCentre','cmdNote'].forEach(function(id){
+      // v1951 — coller une liste sur plusieurs lignes : retours de ligne → virgules
+      var cn = document.getElementById('cmdNo');
+      if (cn) cn.onpaste = function(ev){
+        var tx = (ev.clipboardData || window.clipboardData).getData('text');
+        if (!/[\r\n]/.test(tx)) return;
+        ev.preventDefault();
+        var v = tx.split(/[\r\n]+/).map(function(x){ return x.trim(); }).filter(function(x){ return x; }).join(', ');
+        var a = cn.selectionStart, b = cn.selectionEnd;
+        cn.value = cn.value.slice(0, a) + v + cn.value.slice(b);
+      };
+      ['cmdNo','cmdPo','cmdCentre','cmdMat','cmdNote'].forEach(function(id){
         var x = document.getElementById(id);
         if (x) x.onkeydown = function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); ok.click(); } };
       });
