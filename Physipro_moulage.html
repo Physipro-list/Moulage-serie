@@ -8,6 +8,16 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1954 - CHAT : IMPRESSION AVEC LES INFOS DU MOULAGE
+    ════════════════════════════════════════════════════
+    • Imprimer une conversation (MChat, printChat) : en haut de la feuille,
+      un encadré avec No de commande, Bénéficiaire, Centre, Représentante,
+      Région, Item, Département, Soumission, PO, Intervenant, Date reçue,
+      Date de livraison, Raison de l'attente, Essayage prévu (seulement
+      les infos remplies), et « Imprimé le … ».
+    • Chaque message imprimé montre sa date complète (aaaa-mm-jj hh:mm),
+      même ceux d'aujourd'hui. Titre de l'onglet : commande + bénéficiaire.
+
     v1953 - COMMANDES CLIENTS : SÉPARÉES PAR RAISON
     ════════════════════════════════════════════════════
     • La feuille (écran, impression, PDF, courriel) sépare les commandes en
@@ -2480,7 +2490,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1953</title>
+  <title>PhysiPro Moulages v1954</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7927,7 +7937,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261110;
+    var APP_VERSION = 20261111;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -25596,18 +25606,46 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
         var job = cardsData[_currentJobId] || {};
         var orderNum = esc(job.order || '?');
-        var clientName = esc(job.client || job.nom || '');
-        var titleText = 'Questionnement — Job #' + orderNum + (clientName ? ' — ' + clientName : '');
+        var benNom = esc(job.name || job.nom || '');
+        var titleText = 'Questionnement — Commande #' + orderNum + (benNom ? ' — ' + benNom : '');
 
-        // Construire HTML message par message
-        var body = '<h2>' + titleText + '</h2>';
+        // v1954 — encadré d'identification : de quel moulage vient cette conversation
+        var pad2 = function(n){ return n < 10 ? '0' + n : n; };
+        var dateHeure = function(ts){ if (!ts) return ''; var d = new Date(ts); if (isNaN(d)) return '';
+          return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+        var DEPS = { colRobot:'Robot', colDegauchage:'Dégauchage', colEssayage:'Essayage', colAtelier:'Atelier', colCouture:'Couture',
+                     colPeinture:'Peinture', colExpedition:'Expédition', colAttente:'En attente' };
+        var txt = function(v){ return v == null ? '' : String(v).trim(); };
+        var region = txt(job.region);
+        try { if (region && typeof normalizeRegion === 'function') region = normalizeRegion(job.region) || region; } catch(e){}
+        var infos = [
+          ['No de commande', txt(job.order)],
+          ['Bénéficiaire', txt(job.name || job.nom)],
+          ['Centre', txt(job.client)],
+          ['Représentante', txt(job.representante || job.rep)],
+          ['Région', region],
+          ['Item', txt(job.item)],
+          ['Département', DEPS[job.colonne] || txt(job.colonne)],
+          ['Soumission', txt(job.soumission)],
+          ['PO', txt(job.po)],
+          ['Intervenant', txt(job.intervenant)],
+          ['Date reçue', txt(job.dateRecue)],
+          ['Date de livraison', txt(job.dateLivraison)],
+          ['Raison de l\'attente', job.colonne === 'colAttente' ? txt(job.raisonAttente) : ''],
+          ['Essayage prévu', txt(job.dateEssayagePrevue)]
+        ].filter(function(x){ return x[1]; });
+        var body = '<h2>' + titleText + '</h2>' +
+          '<table class="infos">' + infos.map(function(x, i){
+              return (i % 2 ? '' : '<tr>') + '<th>' + x[0] + '</th><td>' + esc(x[1]) + '</td>' + (i % 2 || i === infos.length - 1 ? '</tr>' : '');
+            }).join('') + '</table>' +
+          '<div class="imprime">Imprimé le ' + dateHeure(Date.now()) + ' · ' + _messages.length + ' message' + (_messages.length > 1 ? 's' : '') + '</div>';
 
         _messages.forEach(function(entry) {
           var msg = entry[1];
           var isReply = msg.type === 'reply' || !!msg.replyTo;
           var typeLabel = isReply ? '↩️ Réponse' : '💬 Conversation';
           var blockClass = isReply ? 'msg-block reply' : 'msg-block question';
-          var timeStr = esc(fmtTime(msg.timestamp));
+          var timeStr = esc(dateHeure(msg.timestamp) || fmtTime(msg.timestamp));   // v1954 — date complète
           var authorName = esc(msg.authorName || '?');
 
           // Extraire le contenu en texte brut (peu importe contentHtml ou content)
@@ -25641,7 +25679,11 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
         var css = ''
           + '@page { size: letter; margin: 0.4in; }'
           + 'body { font-family: Arial, sans-serif; margin: 0; padding: 0; color: #000; font-size: 15px; line-height: 1.4; }'
-          + 'h2 { font-size: 18px; margin: 0 0 12px 0; }'
+          + 'h2 { font-size: 18px; margin: 0 0 8px 0; }'
+          + '.infos { width: 100%; border-collapse: collapse; margin: 0 0 4px 0; font-size: 13px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }'
+          + '.infos th { text-align: left; background: #eef3fa; color: #04152c; font-weight: 700; padding: 4px 8px; border: 1px solid #c6d2e1; width: 17%; white-space: nowrap; }'
+          + '.infos td { padding: 4px 8px; border: 1px solid #c6d2e1; width: 33%; }'
+          + '.imprime { font-size: 11px; color: #666; margin: 0 0 10px 0; }'
           + '.msg-block { padding: 8px 10px; margin: 6px 0; border-radius: 4px; page-break-inside: auto; break-inside: auto; }'
           + '.msg-block.question { background: #fef2f2; border-left: 3px solid #ef4444; }'
           + '.msg-block.reply { background: #eff6ff; border-left: 3px solid #3b82f6; margin-left: 20px; }'
@@ -25653,7 +25695,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           + '.msg-image-block img { max-width: 320px; max-height: 300px; display: block; border: 1px solid #ddd; }';
 
         var w = window.open('', '', 'width=800,height=600');
-        w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Questionnement #' + orderNum + '</title><style>' + css + '</style></head><body>' + body + '</body></html>');
+        w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Questionnement #' + orderNum + (benNom ? ' — ' + benNom : '') + '</title><style>' + css + '</style></head><body>' + body + '</body></html>');
         w.document.close();
         setTimeout(function() { w.print(); }, 250);
       }
