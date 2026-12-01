@@ -8,6 +8,15 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1955 - COMMANDES CLIENTS : COLONNE « MATÉRIEL EN ATTENTE »
+    ════════════════════════════════════════════════════
+    • Chaque groupe a sa propre rangée d'en-têtes sous sa bande de titre.
+      Dans le groupe EN ATTENTE DE MATÉRIEL, la colonne s'intitule
+      « Matériel en attente » et montre SEULEMENT le matériel (ex.
+      « Sunmate medium 1/2" »), en gras ; les autres groupes gardent
+      « Raison de l'attente ». Plus d'en-tête général en haut du tableau.
+    • Même chose dans le texte copié du courriel.
+
     v1954 - CHAT : IMPRESSION AVEC LES INFOS DU MOULAGE
     ════════════════════════════════════════════════════
     • Imprimer une conversation (MChat, printChat) : en haut de la feuille,
@@ -2490,7 +2499,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1954</title>
+  <title>PhysiPro Moulages v1955</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7937,7 +7946,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261111;
+    var APP_VERSION = 20261112;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -11335,7 +11344,11 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           cols.map(function(c){ return '<col width="' + c[1] + '" style="width:' + c[1] + 'px">'; }).join('') + '</colgroup><thead><tr>';
         cols.forEach(function(c){ t += '<th align="center" valign="middle" bgcolor="' + NAVY + '" width="' + c[1] + '" style="' + th + 'width:' + c[1] + 'px">' + c[0] + '</th>'; });
         t += '</tr></thead><tbody>';
-        T.push(ATT ? 'DÉTAIL DES COMMANDES CLIENTS (' + L.length + ' en attente)' : 'DÉTAIL DES MOULAGES EN ESSAYAGE (' + L.length + ' en essayage)', cols.map(function(c){ return c[0]; }).join('\t'));
+        // v1955 — commandes clients : pas d'en-tête général, une rangée d'en-têtes par groupe
+        var colsGr = function(gr){ return cols.map(function(c, j){ return j === 5 && gr === 0 ? 'Matériel en attente' : c[0]; }); };
+        if (ATT) t = t.slice(0, t.indexOf('<thead>')) + '<tbody>';
+        T.push(ATT ? 'DÉTAIL DES COMMANDES CLIENTS (' + L.length + ' en attente)' : 'DÉTAIL DES MOULAGES EN ESSAYAGE (' + L.length + ' en essayage)');
+        if (!ATT) T.push(cols.map(function(c){ return c[0]; }).join('\t'));
         var grPrec = -1, nGr = 0;   // v1953 — bande de titre à chaque nouveau groupe (commandes clients)
         L.forEach(function(e, i){
           if (ATT){
@@ -11344,7 +11357,9 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
               var nb = L.filter(function(x){ return x.gr === e.gr; }).length;
               t += '<tr style="page-break-after:avoid;break-after:avoid"><td colspan="' + cols.length + '" bgcolor="#dde9fd" style="font-family:' + P + ';font-size:11.5px;font-weight:bold;letter-spacing:1.2px;color:' + NAVY + ';background:#dde9fd;padding:7px 8px;border:1px solid ' + FIL + ';border-left:4px solid ' + AZ + ';text-align:left;' + E + '">' +
                    CMD_GROUPES[e.gr] + '<span style="letter-spacing:.3px;font-weight:normal">&nbsp;&nbsp;(' + nb + ')</span></td></tr>';
-              T.push('', CMD_GROUPES[e.gr] + ' (' + nb + ')');
+              t += '<tr style="page-break-after:avoid;break-after:avoid">' + colsGr(e.gr).map(function(lab, j){
+                     return '<th align="center" valign="middle" bgcolor="' + NAVY + '" style="' + th + 'width:' + cols[j][1] + 'px">' + lab + '</th>'; }).join('') + '</tr>';
+              T.push('', CMD_GROUPES[e.gr] + ' (' + nb + ')', colsGr(e.gr).join('\t'));
             }
             i = nGr++;
           }
@@ -11363,10 +11378,10 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           if (ATT){
             t += '<tr data-cmd="' + _statEch(e.id || '') + '" style="page-break-inside:avoid;break-inside:avoid">' +
               '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + 'color:' + GRIS + ';font-size:10.5px">' + (i + 1) + '</td>' +
-              cel(e.no || '(sans numéro)', 'font-weight:bold;font-size:12px') + cel(e.po) + cel(e.centre) + cel(e.loc, 'font-weight:bold') + cel(e.raison) +
+              cel(e.no || '(sans numéro)', 'font-weight:bold;font-size:12px') + cel(e.po) + cel(e.centre) + cel(e.loc, 'font-weight:bold') + (e.gr === 0 && e.mat ? cel(e.mat, 'font-weight:bold') : cel(e.raison)) +
               jCell +
               '<td align="center" valign="middle"' + bg + ' style="' + td + bgs + 'font-size:10.5px">' + comH + '</td></tr>';
-            T.push([i + 1, e.no || '(sans numéro)', e.po || '—', e.centre || '—', e.loc || '—', e.raison || '—', jTxt,
+            T.push([i + 1, e.no || '(sans numéro)', e.po || '—', e.centre || '—', e.loc || '—', (e.gr === 0 && e.mat ? e.mat : e.raison) || '—', jTxt,
                     e.com.length ? e.com.map(function(c){ return (c[0] ? c[0] + ' ' : '') + c[1]; }).join(' | ').replace(/\s*\n\s*/g, ' ') : '—'].join('\t'));
             return;
           }
