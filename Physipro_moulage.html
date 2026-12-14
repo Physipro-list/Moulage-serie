@@ -8,6 +8,21 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1977 - AUDIT DE CONSOMMATION : 2 GASPILLAGES CORRIGÉS + BOUTON « MESURER »
+    ════════════════════════════════════════════════════
+    • MChat : ouvrir un fil ne le télécharge plus une 1re fois « pour voir
+      s'il existe ». La migration de l'ancien chatV2 n'est tentée que si la
+      carte en mémoire en a encore un, et une seule fois par poste
+      (repère localStorage physipro_chatMigres).
+    • Copie automatique moulageBackups (aux 30 min et à 0 h / 12 h) : faite
+      SEULEMENT au PC, par atelieratp@ ou valerie18@ (les comptes que la règle
+      autorise), et SEULEMENT si les cartes ont changé depuis la dernière
+      copie de ce poste. Le bouton manuel ne change pas.
+    • Réglages → « 📏 Consommation — mesurer » : compte, SANS RIEN EFFACER, le
+      poids des données mortes dans les cartes (chatV2, messages) — calculé
+      sur ce qui est déjà en mémoire, 0 téléchargement — et le nombre de
+      notifications (lecture « shallow », quelques Ko).
+
     v1976 - QUESTIONNEMENTS v257 : « 1 GROSSE PHOTO » PLEINE LARGEUR DANS LE COURRIEL
     ════════════════════════════════════════════════════
     • La mise à l'échelle « une page lettre » du courriel rapetissait aussi la
@@ -2748,7 +2763,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1976</title>
+  <title>PhysiPro Moulages v1977</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -7831,6 +7846,16 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           <button class="settings-btn secondary" id="photoOptCancelBtn" onclick="cancelPhotoOptimization()" style="width:100%;margin-top:8px;display:none;">⏹️ Arrêter</button>
         </div>
 
+        <!-- SECTION : Consommation — mesurer (v1977) -->
+        <div class="settings-section">
+          <div class="settings-section-title">📏 Consommation — mesurer</div>
+          <div style="font-size:10px;color:#94a3b8;margin-bottom:8px;line-height:1.4;">Compte ce qui est retéléchargé pour rien à chaque ouverture de Moulage. <b>N’efface rien.</b></div>
+          <div class="settings-btns-row">
+            <button class="settings-btn secondary" onclick="mesurerConso()">📏 Mesurer</button>
+          </div>
+          <div id="mesureConsoStatus" style="font-size:10px;color:#94a3b8;margin-top:6px;line-height:1.5;">Aucune mesure.</div>
+        </div>
+
         <!-- SECTION : Photos du chat — migration base64 → Storage (v1829) -->
         <div class="settings-section">
           <div class="settings-section-title">🔀 Photos du chat — Migration</div>
@@ -8275,7 +8300,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261217;
+    var APP_VERSION = 20261218;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -10203,6 +10228,59 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
     // ===== BACKUP SYSTEM =====
 
+    // v1977 — copie AUTOMATIQUE : au PC seulement, comptes permis par la règle, et
+    //   seulement si les cartes ont changé depuis la dernière copie de ce poste.
+    var _derniereCopieSig = null;
+    function _sigCartes(){
+      var t = JSON.stringify(cardsData || {}), h = 0;
+      for (var i = 0; i < t.length; i++) { h = ((h << 5) - h + t.charCodeAt(i)) | 0; }
+      return t.length + ':' + h;
+    }
+    async function createBackupAuto() {
+      try {
+        if (isMobileView()) return false;
+        var em = String((currentUser && currentUser.email) || '').toLowerCase();
+        if (em !== 'atelieratp@physipro.com' && em !== 'valerie18@videotron.ca') return false;
+        if (!cardsData || !Object.keys(cardsData).length) return false;
+        var sig = _sigCartes();
+        if (sig === _derniereCopieSig) return false;   // rien n'a changé : pas de copie
+        var ok = await createBackup();
+        if (ok) _derniereCopieSig = sig;
+        return ok;
+      } catch (e) { return false; }
+    }
+
+    // v1977 — MESURER (rien n'est effacé) : données mortes dans les cartes, calculées
+    //   sur ce qui est déjà en mémoire (0 téléchargement) + nombre de notifications (shallow).
+    async function mesurerConso() {
+      var st = document.getElementById('mesureConsoStatus');
+      var dire = function(h){ if (st) st.innerHTML = h; };
+      dire('Mesure en cours…');
+      var ko = function(n){ return n >= 1048576 ? (n / 1048576).toFixed(2) + ' Mo' : Math.round(n / 1024) + ' Ko'; };
+      var total = 0, mort = 0, nCV2 = 0, nMsg = 0;
+      try {
+        Object.keys(cardsData || {}).forEach(function(id){
+          var c = cardsData[id]; if (!c) return;
+          total += JSON.stringify(c).length;
+          if (c.chatV2) { nCV2++; mort += JSON.stringify(c.chatV2).length; }
+          if (c.messages && (Array.isArray(c.messages) ? c.messages.length : Object.keys(c.messages).length)) { nMsg++; mort += JSON.stringify(c.messages).length; }
+        });
+      } catch(e){}
+      var nNotif = '?';
+      try {
+        var base = String(firebase.app().options.databaseURL || '').replace(/\/$/, '');
+        var jeton = await firebase.auth().currentUser.getIdToken();
+        var r = await fetch(base + '/moulageNotifications.json?shallow=true&auth=' + encodeURIComponent(jeton));
+        if (r.ok) { var o = await r.json(); nNotif = Object.keys(o || {}).length; }
+      } catch(e){}
+      var pc = total ? Math.round(mort * 100 / total) : 0;
+      dire('<b>Cartes (moulages)</b> : ' + ko(total) + ' téléchargés à chaque ouverture, par appareil.<br>' +
+           '<b>Données mortes</b> : ' + ko(mort) + ' (' + pc + ' %) — anciens chats chatV2 dans ' + nCV2 + ' carte(s), anciens messages dans ' + nMsg + ' carte(s).<br>' +
+           '<b>Notifications</b> : ' + nNotif + ' au total dans Firebase (lues comprises).<br>' +
+           '<span style="color:#64748b">Rien n’a été effacé.</span>');
+    }
+    window.mesurerConso = mesurerConso;
+
     async function createBackup() {
       try {
         const backupId = `backup_${Date.now()}`;
@@ -10428,7 +10506,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           const lastBackup = localStorage.getItem(lastBackupKey);
           const today = now.toDateString() + '_' + hour;
           if (lastBackup !== today) {
-            await createBackup();
+            await createBackupAuto();   // v1977
             localStorage.setItem(lastBackupKey, today);
           }
         }
@@ -10592,7 +10670,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     window.createBackupNow = createBackupNow;
 
     // Auto-backup every 30 minutes
-    setInterval(function() { createBackup(); }, 30 * 60 * 1000);
+    setInterval(function() { createBackupAuto(); }, 30 * 60 * 1000);   // v1977 : PC + comptes permis + seulement si changé
 
     // ===== SECTION 4: UTILITAIRES =====
     function escapeHtml(t) { return t ? String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') : ''; }
@@ -18367,9 +18445,13 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
             // v1837 - on a seulement besoin de SAVOIR s'il existe deja un backup.
             // Lecture shallow (noms de cles) : ~19 Mo evites a CHAQUE demarrage,
             // sur chaque poste, a chaque rechargement de page.
-            const backupKeys = await _listBackupKeysShallow();
-            if (backupKeys.length === 0 && Object.keys(cardsData).length > 0) {
-              await createBackup();
+            // v1977 — seulement là où la copie automatique est permise (PC, atelieratp@ / valerie18@)
+            const _emB = String((currentUser && currentUser.email) || '').toLowerCase();
+            if (!isMobileView() && (_emB === 'atelieratp@physipro.com' || _emB === 'valerie18@videotron.ca')) {
+              const backupKeys = await _listBackupKeysShallow();
+              if (backupKeys.length === 0 && Object.keys(cardsData).length > 0) {
+                await createBackup();
+              }
             }
           } catch (e) {
             console.warn('Backup non disponible:', e);
@@ -24019,7 +24101,13 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
         // ── Migration auto à l'ouverture : amène l'ancien chatV2 sous chats/ SI pas déjà fait.
         //    COPIE uniquement (aucun effacement). Les écouteurs ci-dessous se redéclenchent une fois la copie faite.
-        database.ref('chats/' + jobId).once('value').then(function(_cs){
+        // v1977 — la 1re lecture de tout le fil ne se fait plus à chaque ouverture :
+        //   seulement si la carte en mémoire a encore un ancien chatV2, une fois par poste.
+        var _migres = {}; try { _migres = JSON.parse(localStorage.getItem('physipro_chatMigres') || '{}') || {}; } catch(e){ _migres = {}; }
+        var _aMigrer = !job || (job.chatV2 && typeof job.chatV2 === 'object' && !_migres[jobId]);
+        (_aMigrer ? database.ref('chats/' + jobId).once('value') : Promise.resolve(null)).then(function(_cs){
+          if (!_cs) return;
+          try { if (job) { _migres[jobId] = 1; localStorage.setItem('physipro_chatMigres', JSON.stringify(_migres)); } } catch(e){}
           if (_cs.exists()) return; // déjà migré ou déjà des messages → ne rien faire
           return database.ref('moulages/' + jobId + '/chatV2').once('value').then(function(_old){
             var _v = _old.val();
