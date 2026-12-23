@@ -8,6 +8,18 @@
     La version actuelle est définie par « var APP_VERSION » dans le 1er bloc de script sous le titre.
     ═══════════════════════════════════════════════════════════════════
 
+    v1979 - VICKY PRÉVOST + MODE « CONSULTATION SEULEMENT »
+    ════════════════════════════════════════════════════
+    • Vicky Prévost ajoutée (équipe Service, nom du chat, table _P).
+    • Nouveau droit 'R' dans _P = consultation seulement : tout ouvrir et tout
+      voir, mais aucun déplacement, modification, suppression, message ni photo.
+      Verrou à 2 niveaux, actif SEULEMENT pour les comptes 'R' :
+      1) les fonctions d'action (_LECTURE_FONCTIONS) avertissent et s'arrêtent ;
+      2) toute écriture Firebase (base et Storage) est refusée, sauf :
+         journal, notifications lues, « vu » du chat, compteur de consommation.
+    • Pour donner plus de droits à Vicky : enlever 'R' de sa ligne dans _P et
+      ajouter 'A' (ajouter), 'M' (modifier), 'S' (déplacer).
+
     v1978 - QUESTIONNEMENTS v258 : ÉPAISSEUR DES TRAITS + VRAIE POINTE DE FLÈCHE
     ════════════════════════════════════════════════════
     • Les flèches étaient tracées à 1 % de la largeur de la photo : très
@@ -2772,7 +2784,7 @@
 
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PhysiPro Moulages v1978</title>
+  <title>PhysiPro Moulages v1979</title>
 
   <!-- ===== PWA CONFIGURATION ===== -->
   <!-- Couleur du thème (barre de statut Android) -->
@@ -8309,7 +8321,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // ═══════════════════════════════════════════════════════════════════
     // SYSTÈME DE PROTECTION DE VERSION — Standard PhysiPro
     // ═══════════════════════════════════════════════════════════════════
-    var APP_VERSION = 20261219;
+    var APP_VERSION = 20261220;
     var APP_MODULE = 'moulage';
     // v1832 — dit tout de suite quelle version le navigateur a chargée
     console.log('🏷️ PhysiPro Moulages — APP_VERSION ' + APP_VERSION + ' — ' + document.title);
@@ -8410,6 +8422,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
     var _dernierAvisVersion = 0;
     function writeBlocked(silent) {
+      if (estLectureSeule()) { _avisLecture(); return true; }   // v1979
       if (!_versionOK) {
         var maintenant = Date.now();
         if (!silent) {
@@ -8535,6 +8548,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       ['Jonathan Perreault', 'c2VydmljZTFAcGh5c2lwcm8uY29t', 'Service'],
       ['Nadia Gagne', 'bmdhZ25lQHBoeXNpcHJvLmNvbQ==', 'Service'],
       ['Sonia Boulanger', 'c29uaWEuYm91bGFuZ2VyQHBoeXNpcHJvLmNvbQ==', 'Service'],
+      ['Vicky Prévost', 'dmlja3kucHJldm9zdEBwaHlzaXByby5jb20=', 'Service'],
       ['Marie-Pier Languedoc', 'bXBsYW5ndWVkb2NAcGh5c2lwcm8uY29t', 'Représentante'],
       ['Marie-Soleil Riverin', 'bWFyaWVzb2xlaWxyQHBoeXNpcHJvLmNvbQ==', 'Représentante'],
       ['Fabrys Frechette', 'ZmFicnlzLmZyZWNoZXR0ZUBwaHlzaXByby5jb20=', 'Administration'],
@@ -8550,7 +8564,9 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     // Permissions par utilisateur (V=Visualiser, M=Modifier, S=Supprimer, L=Listes, N=Notifications, A=Admin)
     // _P: Permissions moulage par utilisateur — Mis à jour 2026-02-20 depuis CSV
     // V=voir, A=ajouter, M=modifier, S=supprimer, L=listes/settings, N=notifications/chat
+    // R=consultation seulement (v1979) : bloque toute modification, même hors des vérifications A/M/S/L
     const _P = {
+      'dmlja3kucHJldm9zdEBwaHlzaXByby5jb20=':['V','N','R'],
       'YXRlbGllcmF0cEBwaHlzaXByby5jb20=':['V','A','M','S','L','N'],
       'dmFsZXJpZTE4QHZpZGVvdHJvbi5jYQ==':['V','A','M','S','L','N'],
       'cGV0ZXJiYXNzNzZAZ21haWwuY29t':['V','A','M','S','N'],
@@ -8580,6 +8596,82 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       const encoded = btoa(email);
       const perms = _P[encoded];
       return perms ? perms.includes(perm) : false;
+    }
+    // ═══ v1979 — MODE « CONSULTATION SEULEMENT » (droit 'R' dans _P) ═══
+    function estLectureSeule() { return hasPermission('R'); }
+    var _dernierAvisLecture = 0, _dernierGesteLecture = 0, _snapMoulagesLecture = null, _lectureInstallee = false;
+    // Avertit seulement si la personne vient de faire un geste (jamais pour les tâches automatiques)
+    function _avisLecture() {
+      var t = Date.now();
+      if (t - _dernierGesteLecture > 2500 || t - _dernierAvisLecture < 2500) return;
+      _dernierAvisLecture = t;
+      showToast('👁️ Consultation seulement — vous ne pouvez pas modifier', 'warning');
+    }
+    // Remet une carte telle qu'elle est dans Firebase (copie déjà en mémoire, aucun téléchargement)
+    function _remettreCarteLecture(cardId) {
+      delete pendingSaves[cardId];
+      if (!_snapMoulagesLecture) return;
+      var v = _snapMoulagesLecture.child(cardId).val();
+      if (v) cardsData[cardId] = v; else delete cardsData[cardId];
+      setTimeout(function(){ try { renderKanban(); if (robotViewActive) renderRobotTable(); if (isMobileView() && typeof renderMobileCards === 'function') renderMobileCards(); } catch(e) {} }, 0);
+    }
+    var _LECTURE_FONCTIONS = ['confirmFauteuil','openFauteuilModal','deleteFauteuil','marquerFauteuilPret','annulerFauteuilPret','marquerExpedie',
+      'selectRaisonAttente','clearRaisonAttente','openRaisonAttenteMenu','openRaisonFromReminder','saveExpandData','clearExpandData','toggleExpandEssaiPrevu','toggleExpandDeadline','toggleExpandPositif',
+      'dissociateCard','associateCards','toggleAssociationMode','purgeExpediesKeep10','updateField','updateMobileField','updateTrackingDate','applyDateSelection',
+      'onRowDrop','onColDrop','deleteCurrentCard','confirmDeleteCard','confirmDeleteMsg','saveEdit','saveEditMsg','openCreateModal','createNewCard','confirmAttente','confirmAttenteLater',
+      'sendToSelectedDestinatairesFinal','sendMobileMessage','openMobileCompose','editMobileMessage','deleteMobileMessage','mobileReplyTo',
+      'captureSidebarPhoto','captureMobilePhoto','handlePhotoUpload','handlePhotoCapture','handleMobilePhotoCapture','handleMobilePhoto','handleMobileFile','supprimerPhotoAgrandie',
+      'restaurerPhotoCorbeille','purgeCorbeillePhotos','ouvrirAjoutArchive','psSend','psCapture','psFiles',
+      'addListValue','deleteListValue','addRaisonFromModal','saveListsToFirebase','restoreBackup','createBackup','createBackupNow','cleanOldBackupsUI','handleBackupFileSelect',
+      'clearLogs','publishUpdateMessage','clearUpdateMessage','migrateImagesToFirebase','autoOptimizeStorage','optimizeOldPhotos','migrateChatPhotos','lancerArchiveMenage','supprimerApresArchive'];
+    var _LECTURE_CHAT = ['send','saveEdit','editMsg','deleteMsg','deleteMessageImage','deleteChatPhoto','startSansEssayage','openCompose','openCamera','requestMobilePhoto','quickPhoto','handleQuickPhoto',
+      'handleFileInput','handlePhoneCapture','handleFileAttach','handlePaste','replyTo','editDests','toggleDestPicker','confirmDestPicker','addExtraDest','removeExtraDest','confirmNotif','resendLastMessage','resendMessageByID',
+      'rotateMessageImage','setAnnotTool','annotUndo','toggleDictee'];
+    // Chemins que la consultation a quand même le droit d'écrire
+    function _cheminPermisLecture(p) {
+      return /^(consoTotal|consoDetail|moulageLogs|moulageAnnonceSeen)(\/|$)/.test(p) || /^appSettings\/versions\/moulage$/.test(p) ||
+             /^appSettings\/updateMessage\/seenBy\//.test(p) || /^chats\/[^\/]+\/seen(\/|$)/.test(p) || /^moulageNotifications\/[^\/]+\/read$/.test(p);
+    }
+    function installerLectureSeule() {
+      if (_lectureInstallee || !estLectureSeule()) return;
+      _lectureInstallee = true;
+      var geste = function(){ _dernierGesteLecture = Date.now(); };
+      ['pointerdown','keydown','drop','change'].forEach(function(n){ document.addEventListener(n, geste, true); });
+      var garde = function(o, n) {
+        var f = o[n]; if (typeof f !== 'function') return;
+        o[n] = function() { if (estLectureSeule()) { _avisLecture(); return false; } return f.apply(this, arguments); };
+      };
+      _LECTURE_FONCTIONS.forEach(function(n){ garde(window, n); });
+      if (typeof MChat !== 'undefined') _LECTURE_CHAT.forEach(function(n){ garde(MChat, n); });
+      // Champs des fiches : on peut lire et copier, pas écrire
+      var CH = '[onchange*="updateField"],[onchange*="updateMobileField"],[onchange*="toggleExpand"],[onchange*="saveExpand"],[oninput*="saveExpand"],[onblur*="saveExpand"],#qchatComposeText';
+      var champ = function(e){ return estLectureSeule() && e.target && e.target.closest ? e.target.closest(CH) : null; };
+      var st = document.createElement('style'); st.textContent = 'select[onchange*="updateField"],select[onchange*="updateMobileField"]{pointer-events:none}'; document.head.appendChild(st);
+      var non = function(e){ e.preventDefault(); e.stopPropagation(); _avisLecture(); };
+      ['beforeinput','paste','drop'].forEach(function(n){ document.addEventListener(n, function(e){ if (champ(e)) non(e); }, true); });
+      document.addEventListener('mousedown', function(e){ var c = champ(e); if (c && c.tagName === 'SELECT') non(e); }, true);
+      document.addEventListener('click', function(e){ var c = champ(e); if (c && (c.type === 'checkbox' || c.type === 'radio')) non(e); }, true);
+      document.addEventListener('keydown', function(e){ var c = champ(e); if (c && c.tagName !== 'INPUT' && !/^(Tab|Escape)$/.test(e.key) && !e.ctrlKey && !e.metaKey) non(e); }, true);
+      // Dernier rempart : aucune écriture Firebase
+      var refus = function(p) { console.warn('👁️ Consultation seulement — écriture refusée :', p); _avisLecture(); var x = Promise.reject(new Error('Consultation seulement')); x.catch(function(){}); return x; };
+      var chemin = function(ref) { return decodeURIComponent(ref.toString().replace(/^https?:\/\/[^\/]+\/?/, '').split('?')[0]); };
+      var R = firebase.database.Reference.prototype;
+      ['set','remove','transaction','setWithPriority','setPriority'].forEach(function(n){
+        var f = R[n]; if (typeof f !== 'function') return;
+        R[n] = function(){ var p = chemin(this); return estLectureSeule() && !_cheminPermisLecture(p) ? refus(p) : f.apply(this, arguments); };
+      });
+      var maj = R.update;
+      R.update = function(v) {
+        var p = chemin(this), ok = Object.keys(v || {}).every(function(k){ return _cheminPermisLecture((p ? p + '/' : '') + k); });
+        return estLectureSeule() && !ok ? refus(p || Object.keys(v || {})[0]) : maj.apply(this, arguments);
+      };
+      var pousser = R.push;
+      R.push = function(v) { var p = chemin(this); return arguments.length && v !== undefined && estLectureSeule() && !_cheminPermisLecture(p) ? refus(p) : pousser.apply(this, arguments); };
+      var S = firebase.storage.Reference.prototype;
+      ['put','putString','delete','updateMetadata'].forEach(function(n){
+        var f = S[n]; if (typeof f !== 'function') return;
+        S[n] = function(){ return estLectureSeule() ? refus('photos : ' + this.fullPath) : f.apply(this, arguments); };
+      });
     }
     // Flag: seuls les utilisateurs avec permission 'S' peuvent déplacer les cartes
     function canDragCards() {
@@ -8992,6 +9084,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
     // Fonction pour ajouter une carte à la file d'attente de sauvegarde
     function queueCardSave(cardId, cardData) {
+      if (estLectureSeule()) { _avisLecture(); _remettreCarteLecture(cardId); return; }   // v1979
       pendingSaves[cardId] = JSON.parse(JSON.stringify(cardData)); // Deep copy pour éviter les références
 
       // IMPORTANT: Marquer qu'on a des changements en attente
@@ -9010,6 +9103,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
     // Traiter toutes les sauvegardes en attente
     async function processPendingSaves() {
+      if (estLectureSeule()) { pendingSaves = {}; saveDebounceTimer = null; hasPendingLocalChanges = false; return; }   // v1979
       const cardsToSave = { ...pendingSaves };
       pendingSaves = {};
       saveDebounceTimer = null;
@@ -9852,6 +9946,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
 
       // Écouter les changements en temps réel
       unsubscribeSnapshot = firebaseDb.ref(DB_PATHS.moulages).on('value', (snapshot) => {
+        _snapMoulagesLecture = estLectureSeule() ? snapshot : null;   // v1979
         // ═══ v1839 — PREMIÈRE REMONTÉE = CHARGEMENT INITIAL ═══
         // Elle REMPLACE les données (avec validation), elle ne fusionne pas :
         // c'est ce que faisait le once('value') supprimé. Placé AVANT les
@@ -9946,6 +10041,9 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
             mergedData[cardId] = firebaseCard;
           }
         }
+
+        // v1979 — consultation seulement : Firebase a toujours raison, rien de local à préserver
+        if (estLectureSeule()) mergedData = firebaseData;
 
         if (localChangesPreserved > 0 || messagesMerged > 0) {
         }
@@ -18573,6 +18671,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
           try { localStorage.setItem('physipro_user_email', user.email); } catch(e) {}   // v1860 : plus d'accueil pour le poser
           currentUser = user;
           isAuthenticated = true;
+          installerLectureSeule();   // v1979 — sans effet sauf droit 'R'
 
           // v1849 — loadLogs() n'est PLUS appelé ici : l'écoute du journal
           // démarre à la première ouverture des Réglages (voir loadLogs).
@@ -23931,7 +24030,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
     });
 
     // ===== MCHAT — Notes & Chat porté de Questionnements (autonome Moulage) =====
-    var PHYSIPRO_NAME_MAP=(function(){var _m={};var _d=function(s){return atob(s);};_m[_d("YXRlbGllcmF0cEBwaHlzaXByby5jb20=")]="Daniel";_m[_d("dmFsZXJpZTE4QHZpZGVvdHJvbi5jYQ==")]="Valérie";_m[_d("c2ltZHV0QHBoeXNpcHJvLmNvbQ==")]="Cassie";_m[_d("c3JveUBwaHlzaXByby5jb20=")]="Stéphanie";_m[_d("cGV0ZXJiYXNzNzZAZ21haWwuY29t")]="Pierre";_m[_d("Y25jYXRwQHBoeXNpcHJvLmNvbQ==")]="Sina";_m[_d("c29uaWEuYm91bGFuZ2VyQHBoeXNpcHJvLmNvbQ==")]="Sonia";_m[_d("c2VydmljZTNAcGh5c2lwcm8uY29t")]="Jacynthe";_m[_d("bmdhZ25lQHBoeXNpcHJvLmNvbQ==")]="Nadia";_m[_d("c2VydmljZTFAcGh5c2lwcm8uY29t")]="Jonathan";_m[_d("bWljaGVsbGUuYm91Y2hhcmRAcGh5c2lwcm8uY29t")]="Michelle";_m[_d("ZmFicnlzLmZyZWNoZXR0ZUBwaHlzaXByby5jb20=")]="Fabrys";_m[_d("bXBsYW5ndWVkb2NAcGh5c2lwcm8uY29t")]="Marie-Pier";_m[_d("bWFyaWVzb2xlaWxyQHBoeXNpcHJvLmNvbQ==")]="Marie-Soleil";_m[_d("Y29udGFjdEBwaHlzaXByby5mcg==")]="France";return _m;})();
+    var PHYSIPRO_NAME_MAP=(function(){var _m={};var _d=function(s){return atob(s);};_m[_d("YXRlbGllcmF0cEBwaHlzaXByby5jb20=")]="Daniel";_m[_d("dmFsZXJpZTE4QHZpZGVvdHJvbi5jYQ==")]="Valérie";_m[_d("c2ltZHV0QHBoeXNpcHJvLmNvbQ==")]="Cassie";_m[_d("c3JveUBwaHlzaXByby5jb20=")]="Stéphanie";_m[_d("cGV0ZXJiYXNzNzZAZ21haWwuY29t")]="Pierre";_m[_d("Y25jYXRwQHBoeXNpcHJvLmNvbQ==")]="Sina";_m[_d("c29uaWEuYm91bGFuZ2VyQHBoeXNpcHJvLmNvbQ==")]="Sonia";_m[_d("c2VydmljZTNAcGh5c2lwcm8uY29t")]="Jacynthe";_m[_d("bmdhZ25lQHBoeXNpcHJvLmNvbQ==")]="Nadia";_m[_d("c2VydmljZTFAcGh5c2lwcm8uY29t")]="Jonathan";_m[_d("bWljaGVsbGUuYm91Y2hhcmRAcGh5c2lwcm8uY29t")]="Michelle";_m[_d("ZmFicnlzLmZyZWNoZXR0ZUBwaHlzaXByby5jb20=")]="Fabrys";_m[_d("bXBsYW5ndWVkb2NAcGh5c2lwcm8uY29t")]="Marie-Pier";_m[_d("bWFyaWVzb2xlaWxyQHBoeXNpcHJvLmNvbQ==")]="Marie-Soleil";_m[_d("Y29udGFjdEBwaHlzaXByby5mcg==")]="France";_m[_d("dmlja3kucHJldm9zdEBwaHlzaXByby5jb20=")]="Vicky";return _m;})();
     function nameToEmail(name) {
       if (!name) return '';
       var norm = function(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
@@ -25731,6 +25830,7 @@ html.force-mobile .main-container, html.force-mobile .fiche-container { height: 
       var _seMigDone = {};
 
       async function _autoMigrateSEImages(jobId) {
+        if (estLectureSeule()) return;   // v1979
         if (!jobId || _seMigDone[jobId]) return;
         var card = (typeof cardsData !== 'undefined' && cardsData[jobId]) ? cardsData[jobId] : null;
         var order = card ? String(card.order || '').trim() : '';
